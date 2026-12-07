@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from 'bun:test';
 
+import { parse } from 'acorn';
+
 import { bundle } from '../../scripts/build.ts';
 import { inboxDocuments } from '../../src/documents/sample-documents.fixtures.ts';
 import { SAMPLE_ENVIRONMENT } from '../../src/settings/settings.fixtures.ts';
@@ -11,9 +13,21 @@ describe('the engine from an empty Drive', () => {
     now: '2026-02-21T09:00:00+01:00',
   });
 
+  let code = '';
+
   beforeAll(async () => {
+    code = await bundle(SAMPLE_ENVIRONMENT);
     fake.properties.delete('ROOT_ID');
-    fake.load(await bundle(SAMPLE_ENVIRONMENT));
+    fake.load(code);
+  });
+
+  it('is written in the ES2020 syntax the Apps Script parser reads', () => {
+    expect(() =>
+      parse(code, {
+        ecmaVersion: 2020,
+        sourceType: 'script',
+      }),
+    ).not.toThrow();
   });
 
   it('setup creates the sheets and the triggers', () => {

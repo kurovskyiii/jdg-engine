@@ -5,10 +5,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import * as esbuild from 'esbuild';
+
 import manifest from '../appsscript.json';
 import { parseSettings } from '../src/settings/settings.ts';
 
 const root = path.resolve(import.meta.dirname, '..');
+// Why: the Apps Script parser rejects syntax newer than ES2020, such as `||=` and class fields.
+export const APPS_SCRIPT_SYNTAX = 'es2020';
 const DEPLOY_ONLY = new Set([
   'JDG_SCRIPT_ID',
 ]);
@@ -74,22 +78,20 @@ export async function bundle(env: Readonly<Record<string, string | undefined>>):
       .filter(([key]) => !DEPLOY_ONLY.has(key))
       .sort(([one], [other]) => one.localeCompare(other)),
   );
-  const result = await Bun.build({
+  const result = await esbuild.build({
+    bundle: true,
     define: {
-      // biome-ignore lint/style/useNamingConvention: the identifier src/main.ts declares for Bun to replace.
+      // biome-ignore lint/style/useNamingConvention: the identifier src/main.ts declares for esbuild to replace.
       JDG_ENV: JSON.stringify(settings),
     },
-    entrypoints: [
+    entryPoints: [
       path.join(root, 'src', 'main.ts'),
     ],
     format: 'esm',
-    target: 'browser',
+    target: APPS_SCRIPT_SYNTAX,
+    write: false,
   });
-  const [output] = result.outputs;
-  if (!result.success || output === undefined) {
-    throw new AggregateError(result.logs, 'The bundle failed');
-  }
-  return wrapForAppsScript(await output.text());
+  return wrapForAppsScript(result.outputFiles.map(({ text }) => text).join(''));
 }
 
 async function build(envFile: string): Promise<void> {
