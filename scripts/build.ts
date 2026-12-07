@@ -13,7 +13,9 @@ import { parseSettings } from '../src/settings/settings.ts';
 const root = path.resolve(import.meta.dirname, '..');
 // Why: the Apps Script parser rejects syntax newer than ES2020, such as `||=` and class fields.
 export const APPS_SCRIPT_SYNTAX = 'es2020';
+// Why: CI hands the private settings over as JDG_ENV, which the build reads as a file, not a setting.
 const DEPLOY_ONLY = new Set([
+  'JDG_ENV',
   'JDG_SCRIPT_ID',
 ]);
 const ENTRY = /export\s*\{([^}]*)\};?\s*$/;
