@@ -63,13 +63,25 @@ export async function readEnvironment(
 // one closure and each entry point is a declaration that calls into it.
 export function wrapForAppsScript(bundle: string): string {
   const match = ENTRY.exec(bundle);
-  const names = (match?.[1] ?? '')
+  const exports = (match?.[1] ?? '')
     .split(',')
-    .map((name) => name.trim())
-    .filter((name) => name !== '');
+    .map((item) => item.trim().split(/\s+as\s+/))
+    .flatMap(([local = '', exported = local]) =>
+      local === ''
+        ? []
+        : [
+            {
+              exported,
+              local,
+            },
+          ],
+    );
   const body = match ? bundle.slice(0, match.index) : bundle;
-  const engine = `const JdgEngine = (() => {\n${body}\nreturn { ${names.join(', ')} };\n})();\n`;
-  const entries = names.map((name) => `\nfunction ${name}() {\n  JdgEngine.${name}();\n}\n`);
+  const surface = exports.map(({ exported, local }) => `${exported}: ${local}`).join(', ');
+  const engine = `const JdgEngine = (() => {\n${body}\nreturn { ${surface} };\n})();\n`;
+  const entries = exports.map(
+    ({ exported }) => `\nfunction ${exported}() {\n  JdgEngine.${exported}();\n}\n`,
+  );
   return engine + entries.join('');
 }
 

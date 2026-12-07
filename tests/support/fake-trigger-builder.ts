@@ -1,9 +1,14 @@
+export interface FakeTrigger {
+  readonly description: string;
+  getHandlerFunction(): string;
+}
+
 export class FakeTriggerBuilder {
   private readonly name: string;
   private spec = '';
-  private readonly triggers: string[];
+  private readonly triggers: FakeTrigger[];
 
-  constructor(name: string, triggers: string[]) {
+  constructor(name: string, triggers: FakeTrigger[]) {
     this.name = name;
     this.triggers = triggers;
   }
@@ -14,7 +19,16 @@ export class FakeTriggerBuilder {
   }
 
   create(): void {
-    this.triggers.push(`${this.name} ${this.spec}`);
+    const { name } = this;
+    this.triggers.push({
+      description: `${name} ${this.spec}`,
+      getHandlerFunction: () => name,
+    });
+  }
+
+  everyHours(hours: number): this {
+    this.spec = `every ${hours}h`;
+    return this;
   }
 
   everyMinutes(minutes: number): this {

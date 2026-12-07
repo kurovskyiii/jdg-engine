@@ -9,6 +9,7 @@ import { FakeFile } from './fake-file.ts';
 import type { FakeFolder } from './fake-folder.ts';
 import type { Value } from './fake-sheet.ts';
 import { FakeSpreadsheet } from './fake-spreadsheet.ts';
+import type { FakeTrigger } from './fake-trigger-builder.ts';
 import { FakeTriggerBuilder } from './fake-trigger-builder.ts';
 import { createStoppedDate } from './stopped-clock.ts';
 
@@ -79,7 +80,7 @@ export class AppsScriptFake {
   readonly logs: string[] = [];
   readonly mails: Mail[] = [];
   readonly properties = new Map<string, string>();
-  readonly triggers: string[] = [];
+  readonly projectTriggers: FakeTrigger[] = [];
   unzip: (blob: FakeBlob) => FakeBlob[] = () => [];
 
   constructor({ now, book, meta = {} }: AppsScriptOptions) {
@@ -113,6 +114,10 @@ export class AppsScriptFake {
         );
       }
     }
+  }
+
+  get triggers(): string[] {
+    return this.projectTriggers.map(({ description }) => description);
   }
 
   book(): FakeSpreadsheet | undefined {
@@ -221,13 +226,14 @@ export class AppsScriptFake {
         }),
       },
       ScriptApp: {
-        deleteTrigger: (trigger: string) => this.triggers.splice(this.triggers.indexOf(trigger), 1),
+        deleteTrigger: (trigger: FakeTrigger) =>
+          this.projectTriggers.splice(this.projectTriggers.indexOf(trigger), 1),
         // biome-ignore lint/style/useNamingConvention: Apps Script spells this name so.
         getOAuthToken: () => 'token',
         getProjectTriggers: () => [
-          ...this.triggers,
+          ...this.projectTriggers,
         ],
-        newTrigger: (name: string) => new FakeTriggerBuilder(name, this.triggers),
+        newTrigger: (name: string) => new FakeTriggerBuilder(name, this.projectTriggers),
       },
       Session: {
         getEffectiveUser: () => ({

@@ -50,7 +50,22 @@ describe('the engine from an empty Drive', () => {
       'processInbox every 15m',
       'monthlyCheck day 21 9h',
       'annualCheck day 22 9h',
+      'syncTriggers every 1h',
     ]);
+  });
+
+  it('syncTriggers leaves current triggers alone and restores a deleted one', () => {
+    const [inbox] = fake.projectTriggers;
+    fake.run('syncTriggers');
+
+    expect(fake.projectTriggers[0]).toBe(inbox);
+
+    fake.projectTriggers.splice(1, 1);
+    fake.run('syncTriggers');
+
+    expect(fake.triggers).toContain('monthlyCheck day 21 9h');
+    expect(fake.triggers).toHaveLength(4);
+    expect(fake.logs.at(-1)).toBe('Triggers rebuilt from the schedule.');
   });
 
   it('processInbox files the documents and indexes them', () => {

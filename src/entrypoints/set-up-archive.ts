@@ -1,6 +1,6 @@
 import { openFolder, openIndexBook, openRoot } from '../integrations/drive-archive.ts';
 import { prepareIndexBook } from '../integrations/prepare-index-book.ts';
-import { scheduleTriggers } from '../integrations/schedule-triggers.ts';
+import { rebuildStaleTriggers } from '../integrations/schedule-triggers.ts';
 import { FolderPath } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 
@@ -17,6 +17,6 @@ export function setUpArchive(settings: Settings): void {
   }
   const book = openIndexBook(settings);
   prepareIndexBook(book, settings);
-  scheduleTriggers(settings);
+  rebuildStaleTriggers(settings);
   Logger.log('Ready. Root: %s  Index: %s', root.getUrl(), book.getUrl());
 }

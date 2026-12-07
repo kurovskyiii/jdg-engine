@@ -1,6 +1,7 @@
 import { fileInbox } from './entrypoints/file-inbox.ts';
 import { forgetTrashedFiles, runAnnualCheck, runMonthlyCheck } from './entrypoints/run-checks.ts';
 import { setUpArchive } from './entrypoints/set-up-archive.ts';
+import { rebuildStaleTriggers } from './integrations/schedule-triggers.ts';
 import type { Settings } from './settings/settings.ts';
 import { parseSettings } from './settings/settings.ts';
 
@@ -41,4 +42,11 @@ export function annualCheck(): void {
 /** Run from the editor after deleting files in Drive on purpose: stops reporting them as missing. */
 export function forgetTrashed(): void {
   forgetTrashedFiles(settings());
+}
+
+/** Every hour: rebuilds the triggers when they differ from the schedule in the code. */
+export function syncTriggers(): void {
+  if (rebuildStaleTriggers(settings())) {
+    Logger.log('Triggers rebuilt from the schedule.');
+  }
 }

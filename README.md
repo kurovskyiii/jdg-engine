@@ -55,10 +55,11 @@ public ones are repository variables and the private ones are the `JDG_ENV` secr
 
 | Function | Runs | Does |
 |---|---|---|
-| `setup` | once | folders, sheets, triggers |
+| `setup` | once, by hand | folders, sheets, triggers, and the permissions Google asks for |
 | `processInbox` | every 15 minutes | files the inbox |
 | `monthlyCheck` | 21st, 9:00 | Monthly and Summary sheets, integrity, e-mail |
 | `annualCheck` | 22nd, 9:00 | Annual sheet, e-mail if overdue |
+| `syncTriggers` | every hour | rebuilds the triggers when they differ from the schedule in the code |
 | `forgetTrashed` | by hand | stops reporting files you deleted on purpose |
 
 ## Releases
@@ -88,7 +89,8 @@ gh secret set CLASPRC_JSON < ~/.clasprc.json
 ## Development
 
 TypeScript, built for Apps Script by `bun run build`: the engine and its settings become one `dist/Code.gs`, where
-`setup`, `processInbox`, `monthlyCheck`, `annualCheck` and `forgetTrashed` are the only top-level functions.
+`setup`, `processInbox`, `monthlyCheck`, `annualCheck`, `syncTriggers` and `forgetTrashed` are the only top-level
+functions.
 
 | Folder | Holds |
 |---|---|
@@ -98,6 +100,7 @@ TypeScript, built for Apps Script by `bun run build`: the engine and its setting
 | `src/planning` | a batch: one date per group, confirmations to their declaration, unique names, duplicates |
 | `src/checks` | monthly, annual and integrity checks, report texts |
 | `src/integrations` | Drive, Sheets, OCR, mail and triggers: everything that calls Apps Script |
+| `src/schedule` | when each entry point runs |
 | `src/entrypoints`, `src/main.ts` | the runs the triggers start |
 
 The code follows [droneey/constitution](https://github.com/droneey/constitution), as `constitution.yaml` declares.
