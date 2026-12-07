@@ -39,10 +39,10 @@ jobs:
           set -euo pipefail
           LATEST=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
           LOG=$(git log --format='%s%n%b' "${LATEST:+$LATEST..}HEAD")
-          if grep -qE '^[a-z]+(\(.+\))?!:|^BREAKING CHANGE' <<< "$LOG"; then TYPE=major
-          elif grep -qE '^feat(\(.+\))?:' <<< "$LOG"; then TYPE=minor
-          elif grep -qE '^(fix|perf)(\(.+\))?:' <<< "$LOG"; then TYPE=patch
-          else TYPE=; fi
+          if grep -qE '^[a-z]+(\(.+\))?!:|^BREAKING CHANGE' <<< "$LOG"; then TYPE='major'
+          elif grep -qE '^feat(\(.+\))?:' <<< "$LOG"; then TYPE='minor'
+          elif grep -qE '^(fix|perf)(\(.+\))?:' <<< "$LOG"; then TYPE='patch'
+          else TYPE=''; fi
           echo "Since ${LATEST:-the start}: ${TYPE:-no release}"
           echo "current=${LATEST#v}" >> "$GITHUB_OUTPUT"
           echo "type=$TYPE" >> "$GITHUB_OUTPUT"
