@@ -1,7 +1,8 @@
 name: 🚀 Deploy
 
 # Pushes the tagged code to the Apps Script project and records it as a script version and a GitHub release.
-# Secrets: JDG_ENV (the .env file, with JDG_SCRIPT_ID) and CLASPRC_JSON (~/.clasprc.json after `clasp login`).
+# Secrets: JDG_ENV (the private settings, as a .env file) and CLASPRC_JSON (~/.clasprc.json after `clasp login`).
+# Variables: JDG_SCRIPT_ID, JDG_FIRST_MONTH, JDG_ROOT_FOLDER, JDG_TIME_ZONE, JDG_EMAIL_REPORTS; a variable wins over JDG_ENV.
 
 on:
   push:
@@ -47,12 +48,17 @@ jobs:
       - name: Build
         env:
           JDG_ENV: ${{ secrets.JDG_ENV }}
+          JDG_SCRIPT_ID: ${{ vars.JDG_SCRIPT_ID }}
+          JDG_FIRST_MONTH: ${{ vars.JDG_FIRST_MONTH }}
+          JDG_ROOT_FOLDER: ${{ vars.JDG_ROOT_FOLDER }}
+          JDG_TIME_ZONE: ${{ vars.JDG_TIME_ZONE }}
+          JDG_EMAIL_REPORTS: ${{ vars.JDG_EMAIL_REPORTS }}
         run: |
           set -euo pipefail
           [ -n "$JDG_ENV" ] || { echo "::error::Secret JDG_ENV is not set (see README)"; exit 1; }
           printf '%s\n' "$JDG_ENV" > .env
           bun run build
-          [ -f .clasp.json ] || { echo "::error::JDG_SCRIPT_ID is missing in JDG_ENV"; exit 1; }
+          [ -f .clasp.json ] || { echo "::error::Variable JDG_SCRIPT_ID is not set (see README)"; exit 1; }
 
       - name: Push to Apps Script
         env:

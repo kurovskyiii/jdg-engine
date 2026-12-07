@@ -1,5 +1,5 @@
 // Builds dist/ for Apps Script: Code.gs (the JDG_* settings as ENV + src/*.js) and appsscript.json (with JDG_TIME_ZONE).
-// Settings come from the environment and from an env file (default .env); the environment wins.
+// Settings come from the environment and from an env file (default .env); a non-empty environment value wins.
 // Writes .clasp.json when JDG_SCRIPT_ID is set.
 //   node scripts/build.mjs [--env-file <file>]
 import fs from 'node:fs';
@@ -35,9 +35,12 @@ const isPattern = re => {
   }
 };
 
-/** Settings from the env file overridden by JDG_* environment variables; throws if they are incomplete. */
+/** Settings from the env file overridden by non-empty JDG_* environment variables; throws if they are incomplete. */
 export function readSettings(envFile, environment = process.env) {
-  const env = { ...readEnvFile(envFile), ...Object.fromEntries(Object.entries(environment).filter(([k]) => k.startsWith('JDG_'))) };
+  const env = {
+    ...readEnvFile(envFile),
+    ...Object.fromEntries(Object.entries(environment).filter(([k, v]) => k.startsWith('JDG_') && v !== '')),
+  };
   const problems = Object.entries(REQUIRED)
     .filter(([key, re]) => !re.test(env[key] || ''))
     .map(([key]) => `${key} is missing or invalid`);

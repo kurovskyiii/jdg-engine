@@ -23,24 +23,25 @@ Rules live in [`src/20_rules.js`](src/20_rules.js).
 
 ## Settings
 
-Copy [`.env.example`](.env.example) to `.env`. The build puts these values into the script.
+Copy [`.env.example`](.env.example) to `.env`. The build puts these values into the script. In GitHub Actions the
+public ones are repository variables and the private ones are the `JDG_ENV` secret (see [Releases](#releases)).
 
-| Variable | | Meaning |
-|---|---|---|
-| `JDG_OWNER_NIP` | required | NIP of the JDG |
-| `JDG_OWNER_SURNAME` | required | Owner's surname as on documents (recognises the buyer and incoming transfers) |
-| `JDG_FIRST_MONTH` | required | First month of the monthly check, `yyyy-MM` |
-| `JDG_ROOT_FOLDER` | `JDG` | Archive folder in My Drive |
-| `JDG_TIME_ZONE` | `Europe/Warsaw` | Time zone of the script and the reports |
-| `JDG_EMAIL_REPORTS` | `true` | Send the check reports to the script owner |
-| `JDG_CLIENT_NAME` | | Main client, as used in file names; without it client checks are off |
-| `JDG_CLIENT_PATTERN` | client name | Regex that recognises the client in documents |
-| `JDG_CLIENT_CONTRACT` | | Contract number on the client's contract documents |
-| `JDG_CLIENT_PAYMENT_DIFF_PCT` | `0` | Usual difference of a payment from its invoice, % (withholding tax, fees) |
-| `JDG_CLIENT_PAYMENT_TOLERANCE_PCT` | `0.2` | Allowed deviation from that difference, percentage points |
-| `JDG_CLIENT_TAX_CERTIFICATE` | `false` | The client sends a yearly certificate of tax withheld abroad |
-| `JDG_VENDORS` | | Other counterparties, `Party=regex;Party=regex` |
-| `JDG_SCRIPT_ID` | deploy | Apps Script project id (Project Settings → IDs) |
+| Variable | Default | In CI | Meaning |
+|---|---|---|---|
+| `JDG_OWNER_NIP` | required | secret | NIP of the JDG |
+| `JDG_OWNER_SURNAME` | required | secret | Owner's surname as on documents (recognises the buyer and incoming transfers) |
+| `JDG_FIRST_MONTH` | required | variable | First month of the monthly check, `yyyy-MM` |
+| `JDG_ROOT_FOLDER` | `JDG` | variable | Archive folder in My Drive |
+| `JDG_TIME_ZONE` | `Europe/Warsaw` | variable | Time zone of the script and the reports |
+| `JDG_EMAIL_REPORTS` | `true` | variable | Send the check reports to the script owner |
+| `JDG_CLIENT_NAME` | | secret | Main client, as used in file names; without it client checks are off |
+| `JDG_CLIENT_PATTERN` | client name | secret | Regex that recognises the client in documents |
+| `JDG_CLIENT_CONTRACT` | | secret | Contract number on the client's contract documents |
+| `JDG_CLIENT_PAYMENT_DIFF_PCT` | `0` | secret | Usual difference of a payment from its invoice, % (withholding tax, fees) |
+| `JDG_CLIENT_PAYMENT_TOLERANCE_PCT` | `0.2` | secret | Allowed deviation from that difference, percentage points |
+| `JDG_CLIENT_TAX_CERTIFICATE` | `false` | secret | The client sends a yearly certificate of tax withheld abroad |
+| `JDG_VENDORS` | | secret | Other counterparties, `Party=regex;Party=regex` |
+| `JDG_SCRIPT_ID` | deploy | variable | Apps Script project id (Project Settings → IDs) |
 
 ## Install
 
@@ -67,12 +68,22 @@ Every push to `main` is checked. When the commits since the last tag include a `
 tagged `v<version>` and deployed to Apps Script: the code is pushed, recorded as a script version and as a GitHub release.
 A `v*` tag pushed by hand on a commit of `main` is deployed the same way.
 
-Repository secrets for the deployment:
+The deployment needs two repository secrets and the public settings as repository variables
+(Settings → Secrets and variables → Actions). A variable wins over the same name in `JDG_ENV`.
 
 | Secret | Value |
 |---|---|
-| `JDG_ENV` | the whole `.env` file, with `JDG_SCRIPT_ID` |
+| `JDG_ENV` | the private settings, in `.env` format |
 | `CLASPRC_JSON` | `~/.clasprc.json` after `bunx clasp login` |
+
+From a filled-in `.env`:
+
+```sh
+PUBLIC='^(JDG_SCRIPT_ID|JDG_FIRST_MONTH|JDG_ROOT_FOLDER|JDG_TIME_ZONE|JDG_EMAIL_REPORTS)='
+gh variable set -f <(grep -E "$PUBLIC" .env)
+grep -E '^JDG_' .env | grep -vE "$PUBLIC" | gh secret set JDG_ENV
+gh secret set CLASPRC_JSON < ~/.clasprc.json
+```
 
 ## Development
 
