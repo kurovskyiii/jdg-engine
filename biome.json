@@ -1,0 +1,64 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": ["**", "!dist", "!node_modules", "!**/*.md"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 140
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "arrowParentheses": "asNeeded",
+      "trailingCommas": "all"
+    }
+  },
+  "linter": {
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/**"],
+      "javascript": {
+        "globals": [
+          "ENV",
+          "DriveApp",
+          "SpreadsheetApp",
+          "DocumentApp",
+          "UrlFetchApp",
+          "ScriptApp",
+          "PropertiesService",
+          "LockService",
+          "MailApp",
+          "Session",
+          "Logger",
+          "Utilities",
+          "Charts",
+          "CONFIG",
+          "SHEET",
+          "FOLDER",
+          "INDEX_COLUMNS",
+          "Text",
+          "Month",
+          "Rules",
+          "Classifier",
+          "Planner",
+          "Checks",
+          "Archive",
+          "IndexStore",
+          "Views",
+          "Inbox"
+        ]
+      },
+      "linter": {
+        "rules": {
+          "correctness": { "noUnusedVariables": "off" }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+# jdg-engine
+
+Google Apps Script that keeps the primary documents of a Polish sole proprietorship (JDG) in order on Google Drive
+and checks them every month and every year.
+
+- **Files.** Drop a PDF, XML or zip into `JDG/_Inbox`. It is read (Drive OCR for PDFs), recognised, renamed
+  `<date>_<party>_<type>[_<number>][_for-<period>][_<variant>]` and moved to the folder of the period it settles:
+  `Periods/<year>/<month>/<Income|Expenses|ZUS|PIT>`, `Periods/<year>/Annual`, `Company/…` or `Contracts/<party>`.
+  Confirmations (UPP, UPO), XML twins and copies take the name of their declaration. Unrecognised files wait in `_Inbox/_Unsorted`.
+- **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
+- **Monthly check** (21st). Client invoice and payment, DRA and its UPP, ZUS payment against the DRA, PIT-5 and its payment,
+  the health-contribution base against last month's income, and the integrity of every archived file.
+  Result in the `Monthly` and `Summary` sheets and by e-mail.
+- **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and, if set,
+  the client's tax certificate, each after its deadline. Result in the `Annual` sheet; e-mail only when something is overdue.
+
+Known differences (a bank fee, a ZUS offset) go into the `Adjustments` sheet: `period`, `party`, `type`, `amount`, `comment`.
+
+Recognised documents: ZUS DRA (PDF, KEDU XML, UPP), contribution holiday (RWS), ZUA/ZWUA/ZZA, ZUS letters and the annual
+health settlement, PIT-5 calculations and payments, PIT-36, KPiR printouts, CFR-1, CEIDG applications, UPOs and extracts,
+bank transfer confirmations, client invoices and contract documents, vendor invoices, contracts, terms and privacy policies.
+Rules live in [`src/20_rules.js`](src/20_rules.js).
+
+## Settings
+
+Copy [`.env.example`](.env.example) to `.env`. The build puts these values into the script.
+
+| Variable | | Meaning |
+|---|---|---|
+| `JDG_OWNER_NIP` | required | NIP of the JDG |
+| `JDG_OWNER_SURNAME` | required | Owner's surname as on documents (recognises the buyer and incoming transfers) |
+| `JDG_FIRST_MONTH` | required | First month of the monthly check, `yyyy-MM` |
+| `JDG_ROOT_FOLDER` | `JDG` | Archive folder in My Drive |
+| `JDG_TIME_ZONE` | `Europe/Warsaw` | Time zone of the script and the reports |
+| `JDG_EMAIL_REPORTS` | `true` | Send the check reports to the script owner |
+| `JDG_CLIENT_NAME` | | Main client, as used in file names; without it client checks are off |
+| `JDG_CLIENT_PATTERN` | client name | Regex that recognises the client in documents |
+| `JDG_CLIENT_CONTRACT` | | Contract number on the client's contract documents |
+| `JDG_CLIENT_PAYMENT_DIFF_PCT` | `0` | Usual difference of a payment from its invoice, % (withholding tax, fees) |
+| `JDG_CLIENT_PAYMENT_TOLERANCE_PCT` | `0.2` | Allowed deviation from that difference, percentage points |
+| `JDG_CLIENT_TAX_CERTIFICATE` | `false` | The client sends a yearly certificate of tax withheld abroad |
+| `JDG_VENDORS` | | Other counterparties, `Party=regex;Party=regex` |
+| `JDG_SCRIPT_ID` | deploy | Apps Script project id (Project Settings → IDs) |
+
+## Install
+
+1. Create an Apps Script project at [script.google.com](https://script.google.com) and turn on the Apps Script API
+   at [script.google.com/home/usersettings](https://script.google.com/home/usersettings).
+2. Clone this repository, then `mise install` and `bun install`.
+3. Fill in `.env`, including `JDG_SCRIPT_ID`.
+4. `bunx clasp login`, then `bun run deploy`.
+5. In the Apps Script editor run `setup` once and accept the permissions. It creates the folders, the `JDG Index`
+   spreadsheet and the triggers.
+
+| Function | Runs | Does |
+|---|---|---|
+| `setup` | once | folders, sheets, triggers |
+| `processInbox` | every 15 minutes | files the inbox |
+| `monthlyCheck` | 21st, 9:00 | Monthly and Summary sheets, integrity, e-mail |
+| `annualCheck` | 22nd, 9:00 | Annual sheet, e-mail if overdue |
+| `forgetTrashed` | by hand | stops reporting files you deleted on purpose |
+
+## Releases
+
+Every push to `main` is checked. When the commits since the last tag include a `feat`, `fix`/`perf` or breaking change
+([Conventional Commits](https://www.conventionalcommits.org)), the version in `package.json` is bumped, the commit is
+tagged `v<version>` and deployed to Apps Script: the code is pushed, recorded as a script version and as a GitHub release.
+A `v*` tag pushed by hand on a commit of `main` is deployed the same way.
+
+Repository secrets for the deployment:
+
+| Secret | Value |
+|---|---|
+| `JDG_ENV` | the whole `.env` file, with `JDG_SCRIPT_ID` |
+| `CLASPRC_JSON` | `~/.clasprc.json` after `bunx clasp login` |
+
+## Development
+
+| File | Responsibility |
+|---|---|
+| `src/00_config.js` | settings from `ENV`, sheet and folder names |
+| `src/10_text.js` | text, dates, amounts, months |
+| `src/20_rules.js` | document types: how to recognise them, what to read, where they go |
+| `src/30_classifier.js` | applies the rules to one document |
+| `src/40_planner.js` | a batch: one date per group, confirmations to their declaration, unique names, duplicates |
+| `src/50_checks.js` | monthly, annual and integrity checks, report texts |
+| `src/60_archive.js` | Drive: folders, OCR, checksums |
+| `src/61_index.js` | Index, Log and Adjustments sheets |
+| `src/70_views.js` | Monthly, Summary and Annual sheets, Index formatting |
+| `src/80_inbox.js` | the inbox run |
+| `src/90_main.js` | entry points |
+
+`bun run build` joins the settings and `src/` into `dist/Code.gs`. `bun run check` lints, tests and scans for secrets.
+
+Tests run with `node --test`:
+
+- `test/unit` — synthetic documents through the rules and the planner, the checks, and the whole `Code.gs` in an
+  in-memory Apps Script emulator (`test/support/gas.mjs`), from `setup` on an empty Drive to the reports.
+- `test/private` — the same on a copy of a real archive, skipped unless `JDG_FIXTURES` points to a folder with
+  `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json` and `jdg.env`. Such data stays out of the repository.
+  After an intended change of output, record it again: `JDG_RECORD=1 JDG_FIXTURES=… node --test test/private`.
+
+## License
+
+[MIT](LICENSE.md)

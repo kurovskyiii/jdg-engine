@@ -1,0 +1,70 @@
+name: 🚀 Deploy
+
+# Pushes the tagged code to the Apps Script project and records it as a script version and a GitHub release.
+# Secrets: JDG_ENV (the .env file, with JDG_SCRIPT_ID) and CLASPRC_JSON (~/.clasprc.json after `clasp login`).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_call:
+    inputs:
+      tag:
+        description: The version tag to deploy
+        type: string
+        required: true
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        run: git merge-base --is-ancestor "$TAG" origin/main
+
+      - name: Setup the toolchain
+        uses: jdx/mise-action@v4.3.0
+        with:
+          version: 2026.9.10
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build
+        env:
+          JDG_ENV: ${{ secrets.JDG_ENV }}
+        run: |
+          set -euo pipefail
+          [ -n "$JDG_ENV" ] || { echo "::error::Secret JDG_ENV is not set (see README)"; exit 1; }
+          printf '%s\n' "$JDG_ENV" > .env
+          bun run build
+          [ -f .clasp.json ] || { echo "::error::JDG_SCRIPT_ID is missing in JDG_ENV"; exit 1; }
+
+      - name: Push to Apps Script
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          set -euo pipefail
+          [ -n "$CLASPRC_JSON" ] || { echo "::error::Secret CLASPRC_JSON is not set (see README)"; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          bunx clasp push --force
+          bunx clasp create-version "$TAG"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes

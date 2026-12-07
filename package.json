@@ -1,0 +1,30 @@
+{
+  "name": "jdg-engine",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Files the primary documents of a Polish sole proprietorship (JDG) on Google Drive and checks them every month and year. Google Apps Script.",
+  "license": "MIT",
+  "author": {
+    "name": "Dmytro Kurovskyi",
+    "url": "https://kurovskyi.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kurovskyiii/jdg-engine.git"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "lint:check": "biome check",
+    "lint:fix": "biome check --write",
+    "workflows:check": "actionlint -color",
+    "secrets:check": "betterleaks git . --redact --no-banner",
+    "check": "bun run lint:check && bun run test && node scripts/build.mjs --env-file .env.example && bun run workflows:check && bun run secrets:check",
+    "deploy": "node scripts/build.mjs && clasp push --force"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@google/clasp": "^3.4.1"
+  }
+}

@@ -1,0 +1,11 @@
+.DS_Store
+**/node_modules/
+/dist/
+
+# settings and credentials
+.env
+.clasp.json
+.clasprc.json
+
+# mise
+mise.local.toml
