@@ -1,6 +1,6 @@
 {
   "name": "jdg-engine",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Files the primary documents of a Polish sole proprietorship (JDG) on Google Drive and checks them every month and year. Google Apps Script.",
   "license": "MIT",
