@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 
-import { SAMPLE_SETTINGS } from '../settings/settings.fixtures.ts';
-import type { YearRecord } from './build-year-records.ts';
-import { buildYearRecords } from './build-year-records.ts';
+import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
+import type { YearRecord } from '../build-year-records.ts';
+import { buildYearRecords } from '../build-year-records.ts';
+import type { IndexRow } from '../index-row.ts';
+import type { MonthRecord } from '../month-record.ts';
+import { Status } from '../status.ts';
 import { rowOf } from './index-row.fixtures.ts';
-import type { IndexRow } from './index-row.ts';
 import { monthRecordOf } from './month-record.fixtures.ts';
-import type { MonthRecord } from './month-record.ts';
-import { Status } from './status.ts';
 
 const monthsWith = (status: Status | undefined): MonthRecord[] =>
   status === undefined

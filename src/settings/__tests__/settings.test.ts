@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 
+import { parseSettings } from '../settings.ts';
+import { SettingsError } from '../settings-error.ts';
 import {
   environmentOf,
   SAMPLE_ENTRIES,
   SAMPLE_SETTINGS,
   SETTINGS_WITHOUT_CLIENT,
 } from './settings.fixtures.ts';
-import { parseSettings } from './settings.ts';
-import { SettingsError } from './settings-error.ts';
 
 describe('parseSettings', () => {
   it('reads the owner, the client and the vendors with the client last', () => {

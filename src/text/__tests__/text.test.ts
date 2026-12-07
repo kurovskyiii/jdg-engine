@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
-import { extensionOf } from './extension-of.ts';
-import { fileNamePart } from './file-name-part.ts';
-import { joinSpacedDigits, normalizeText } from './normalize-text.ts';
-import { parseMoney } from './parse-money.ts';
+import { extensionOf } from '../extension-of.ts';
+import { fileNamePart } from '../file-name-part.ts';
+import { joinSpacedDigits, normalizeText } from '../normalize-text.ts';
+import { parseMoney } from '../parse-money.ts';
 
 describe('text', () => {
   it('is normalised to plain spaces and hyphens', () => {

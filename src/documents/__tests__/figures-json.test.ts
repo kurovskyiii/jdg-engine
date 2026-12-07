@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
-import { readFigures, writeFigures } from './figures-json.ts';
-import { parseDraFigures } from './parse-dra-figures.ts';
-import { parsePit5Figures } from './parse-pit5-figures.ts';
+import { readFigures, writeFigures } from '../figures-json.ts';
+import { parseDraFigures } from '../parse-dra-figures.ts';
+import { parsePit5Figures } from '../parse-pit5-figures.ts';
 
 describe('figures in the Index', () => {
   it('are written with a missing total as null and read back', () => {

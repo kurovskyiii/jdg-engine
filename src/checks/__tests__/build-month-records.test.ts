@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 
-import { SAMPLE_SETTINGS, SETTINGS_WITHOUT_CLIENT } from '../settings/settings.fixtures.ts';
-import { buildMonthRecords } from './build-month-records.ts';
+import {
+  SAMPLE_SETTINGS,
+  SETTINGS_WITHOUT_CLIENT,
+} from '../../settings/__tests__/settings.fixtures.ts';
+import { buildMonthRecords } from '../build-month-records.ts';
+import type { Adjustment, IndexRow } from '../index-row.ts';
+import type { MonthRecord } from '../month-record.ts';
+import { Status } from '../status.ts';
 import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
-import type { Adjustment, IndexRow } from './index-row.ts';
-import type { MonthRecord } from './month-record.ts';
-import { Status } from './status.ts';
 
 const monthOf = (
   rows: readonly IndexRow[],

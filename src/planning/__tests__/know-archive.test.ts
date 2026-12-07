@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import { rowOf } from '../checks/index-row.fixtures.ts';
-import { knowArchive } from './know-archive.ts';
+import { rowOf } from '../../checks/__tests__/index-row.fixtures.ts';
+import { knowArchive } from '../know-archive.ts';
 
 describe('knowArchive', () => {
   it('learns the paths, checksums, groups and invoices of the Index', () => {

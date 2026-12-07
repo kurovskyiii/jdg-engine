@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
-import { SAMPLE_SETTINGS } from '../settings/settings.fixtures.ts';
-import { buildMonthRecords } from './build-month-records.ts';
-import type { YearRecord } from './build-year-records.ts';
-import { findIntegrityProblems } from './find-integrity-problems.ts';
+import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
+import { buildMonthRecords } from '../build-month-records.ts';
+import type { YearRecord } from '../build-year-records.ts';
+import { findIntegrityProblems } from '../find-integrity-problems.ts';
+import { writeAnnualReport } from '../write-annual-report.ts';
+import { writeMonthlyReport } from '../write-monthly-report.ts';
 import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
-import { writeAnnualReport } from './write-annual-report.ts';
-import { writeMonthlyReport } from './write-monthly-report.ts';
 import { yearRecordOf } from './year-record.fixtures.ts';
 
 describe('findIntegrityProblems', () => {

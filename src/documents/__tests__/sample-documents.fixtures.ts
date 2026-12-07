@@ -1,5 +1,5 @@
 // Synthetic documents in the shape of the real ones, for the owner and client of SAMPLE_ENV.
-import type { SourceDocument } from './source-document.ts';
+import type { SourceDocument } from '../source-document.ts';
 
 interface SampleDocument {
   readonly ext: string;

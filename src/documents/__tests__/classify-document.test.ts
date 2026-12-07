@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 
-import { SAMPLE_SETTINGS, SETTINGS_WITHOUT_CLIENT } from '../settings/settings.fixtures.ts';
-import { buildDocumentRules } from './build-document-rules.ts';
-import { classifyDocument } from './classify-document.ts';
+import {
+  SAMPLE_SETTINGS,
+  SETTINGS_WITHOUT_CLIENT,
+} from '../../settings/__tests__/settings.fixtures.ts';
+import { buildDocumentRules } from '../build-document-rules.ts';
+import { classifyDocument } from '../classify-document.ts';
+import { Confidence } from '../document-rule.ts';
 import { DOCUMENT_CASES } from './document-cases.fixtures.ts';
-import { Confidence } from './document-rule.ts';
 
 const rules = buildDocumentRules(SAMPLE_SETTINGS);
 

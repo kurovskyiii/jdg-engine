@@ -111,7 +111,8 @@ tree of the constitution, set `CONSTITUTION_HOME` to it in `mise.local.toml` and
 
 Tests run with `bun test`:
 
-- `src/**/*.test.ts` — the rules, the planner and the checks, covered in full.
+- `src/**/__tests__` — the rules, the planner and the checks, covered in full, with their fixtures beside the code they
+  prove.
 - `tests/e2e` — the built `Code.gs` in an in-memory Apps Script (`tests/support`), from `setup` on an empty Drive to
   the reports.
 - `tests/fixtures` — the same on a copy of a real archive, run by `bun run fixtures` with `JDG_FIXTURES` naming a

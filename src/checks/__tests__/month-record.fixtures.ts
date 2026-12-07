@@ -1,5 +1,5 @@
-import type { MonthRecord } from './month-record.ts';
-import { Status } from './status.ts';
+import type { MonthRecord } from '../month-record.ts';
+import { Status } from '../status.ts';
 
 export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
   diffPct: undefined,

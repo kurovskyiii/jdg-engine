@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 
-import { DatePattern, findDate, isoDate } from './iso-date.ts';
-import { monthOf, monthRange, nextMonth, previousMonth, yearOf } from './month.ts';
-import { checkIsPolishMonthName, monthNumber, yearMonth } from './month-names.ts';
+import { DatePattern, findDate, isoDate } from '../iso-date.ts';
+import { monthOf, monthRange, nextMonth, previousMonth, yearOf } from '../month.ts';
+import { checkIsPolishMonthName, monthNumber, yearMonth } from '../month-names.ts';
 
 describe('months', () => {
   it('step across a year end both ways', () => {

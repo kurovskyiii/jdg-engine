@@ -1,4 +1,4 @@
-import type { IndexRow } from './index-row.ts';
+import type { IndexRow } from '../index-row.ts';
 
 export const rowOf = (fields: Partial<IndexRow>): IndexRow => ({
   amount: undefined,

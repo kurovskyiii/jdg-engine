@@ -1,5 +1,5 @@
-import type { Environment, Settings } from './settings.ts';
-import { parseSettings } from './settings.ts';
+import type { Environment, Settings } from '../settings.ts';
+import { parseSettings } from '../settings.ts';
 
 export const environmentOf = (
   entries: readonly (readonly [

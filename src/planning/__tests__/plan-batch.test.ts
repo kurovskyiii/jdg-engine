@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 
-import { buildDocumentRules } from '../documents/build-document-rules.ts';
-import { Confidence } from '../documents/document-rule.ts';
 import {
   DOCUMENT_NAMES,
   DOCUMENTS,
   inboxDocuments,
-} from '../documents/sample-documents.fixtures.ts';
-import type { SourceDocument } from '../documents/source-document.ts';
-import { SAMPLE_SETTINGS } from '../settings/settings.fixtures.ts';
-import { checkIsSameGroupName } from './check-is-same-group-name.ts';
-import { planBatch } from './plan-batch.ts';
-import type { KnownArchive, PlannedFile } from './plan-entry.ts';
-import { EntryStatus } from './plan-entry.ts';
+} from '../../documents/__tests__/sample-documents.fixtures.ts';
+import { buildDocumentRules } from '../../documents/build-document-rules.ts';
+import { Confidence } from '../../documents/document-rule.ts';
+import type { SourceDocument } from '../../documents/source-document.ts';
+import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
+import { checkIsSameGroupName } from '../check-is-same-group-name.ts';
+import { planBatch } from '../plan-batch.ts';
+import type { KnownArchive, PlannedFile } from '../plan-entry.ts';
+import { EntryStatus } from '../plan-entry.ts';
 
 const rules = buildDocumentRules(SAMPLE_SETTINGS);
 const NOTHING_KNOWN: KnownArchive = {

@@ -5,7 +5,7 @@ import {
   EntryPoint,
   fingerprintOf,
   TRIGGER_SCHEDULE,
-} from './trigger-schedule.ts';
+} from '../trigger-schedule.ts';
 
 const ZONE = 'Europe/Warsaw';
 const EXPECTED = {

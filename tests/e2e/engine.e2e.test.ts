@@ -3,8 +3,8 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { parse } from 'acorn';
 
 import { bundle } from '../../scripts/build.ts';
-import { inboxDocuments } from '../../src/documents/sample-documents.fixtures.ts';
-import { SAMPLE_ENVIRONMENT } from '../../src/settings/settings.fixtures.ts';
+import { inboxDocuments } from '../../src/documents/__tests__/sample-documents.fixtures.ts';
+import { SAMPLE_ENVIRONMENT } from '../../src/settings/__tests__/settings.fixtures.ts';
 import { AppsScriptFake } from '../support/apps-script-fake.ts';
 import { dropIntoInbox } from '../support/scenarios.ts';
 

@@ -1,4 +1,4 @@
-import { Section } from './document-rule.ts';
+import { Section } from '../document-rule.ts';
 
 interface CaseDocument {
   readonly ext: string;
