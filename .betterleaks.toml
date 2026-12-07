@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Lockfiles hold package names and checksums, not secrets"
+paths = ['''(^|/)bun\.lock$''']
