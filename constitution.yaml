@@ -1,0 +1,30 @@
+books:
+  - book-standard:code
+  - book-standard:architecture
+  - book-standard:workflow
+chapters:
+  - version-control
+  - open-source
+  - typescript
+  - json
+  - toml
+  - yaml
+  - markdown
+  - github-actions
+  - actionlint
+  - js-runtime
+  - bun
+  - task-runner
+  - tsc
+  - biome
+  - bun-test
+  - git
+  - lefthook
+  - betterleaks
+  - mise
+  - editorconfig
+  - rumdl
+  - yamllint
+  - tombi
+exclude: []
+overrides: []

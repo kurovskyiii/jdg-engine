@@ -1,0 +1,33 @@
+[test]
+randomize = true
+pathIgnorePatterns = [
+  "**/tests/**",
+]
+coverage = true
+coverageReporter = [
+  "text",
+]
+coverageSkipTestFiles = true
+coveragePathIgnorePatterns = [
+  "**/*.suite.*",
+  "**/*.e2e.test.*",
+  "**/*.fake.*",
+  "**/*.fixtures.*",
+  "**/*.golden.*",
+  "**/*.integration.test.*",
+  "**/__snapshots__/*.snap",
+  "**/*.test.*",
+  "**/*.gen/**",
+  "**/*.gen.*",
+  ".droneey/constitution/presets.gen/**",
+  "**/main.ts",
+  "**/entrypoints/**",
+  "**/integrations/**",
+]
+preload = [
+  "./.droneey/constitution/presets.gen/bun-test/test-runs-in-a-sandbox.ts",
+]
+
+[test.coverageThreshold]
+functions = 1
+lines = 1

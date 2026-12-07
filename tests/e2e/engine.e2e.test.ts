@@ -1,0 +1,101 @@
+import { beforeAll, describe, expect, it } from 'bun:test';
+
+import { bundle } from '../../scripts/build.ts';
+import { inboxDocuments } from '../../src/documents/sample-documents.fixtures.ts';
+import { SAMPLE_ENVIRONMENT } from '../../src/settings/settings.fixtures.ts';
+import { AppsScriptFake } from '../support/apps-script-fake.ts';
+import { dropIntoInbox } from '../support/scenarios.ts';
+
+describe('the engine from an empty Drive', () => {
+  const fake = new AppsScriptFake({
+    now: '2026-02-21T09:00:00+01:00',
+  });
+
+  beforeAll(async () => {
+    fake.properties.delete('ROOT_ID');
+    fake.load(await bundle(SAMPLE_ENVIRONMENT));
+  });
+
+  it('setup creates the sheets and the triggers', () => {
+    fake.run('setup');
+
+    expect(
+      fake
+        .book()
+        ?.getSheets()
+        .map((sheet) => sheet.getName()),
+    ).toEqual([
+      'Index',
+      'Log',
+      'Monthly',
+      'Summary',
+      'Annual',
+      'Adjustments',
+    ]);
+    expect(fake.triggers).toEqual([
+      'processInbox every 15m',
+      'monthlyCheck day 21 9h',
+      'annualCheck day 22 9h',
+    ]);
+  });
+
+  it('processInbox files the documents and indexes them', () => {
+    dropIntoInbox(
+      fake,
+      inboxDocuments([
+        'clientInvoice',
+        'clientPayment',
+        'draXml',
+        'draUpp',
+        'zusPayment',
+        'pit5',
+        'unknown',
+      ]),
+    );
+
+    fake.run('processInbox');
+
+    expect(fake.placedFiles()).toEqual([
+      'JDG/Periods/2026/01/Income/2026-01-02_Acme_Invoice_1-01-2026.pdf',
+      'JDG/Periods/2026/01/Income/2026-01-15_Acme_Payment.pdf',
+      'JDG/Periods/2026/01/PIT/2026-02-14_US_PIT-5_for-2026-01.pdf',
+      'JDG/Periods/2026/01/ZUS/2026-02-14_ZUS_DRA_for-2026-01.xml',
+      'JDG/Periods/2026/01/ZUS/2026-02-14_ZUS_DRA_for-2026-01_UPP.pdf',
+      'JDG/Periods/2026/01/ZUS/2026-02-15_ZUS_Payment_for-2026-01.pdf',
+      'JDG/_Inbox/_Unsorted/photo.pdf',
+    ]);
+    expect(fake.sheet('Index')).toHaveLength(8);
+  });
+
+  it('monthlyCheck writes the Monthly sheet and mails the result', () => {
+    fake.run('monthlyCheck');
+
+    expect(fake.sheet('Monthly')?.[0]?.[0]).toBe('JDG · Monthly check');
+    expect(fake.mails.at(-1)?.subject).toMatch(/^❌ JDG - Monthly \/ 2026-01 · \d+ issues?$/);
+  });
+
+  it('annualCheck writes the Annual sheet and mails nothing when nothing is due', () => {
+    const mails = fake.mails.length;
+
+    fake.run('annualCheck');
+
+    expect(fake.sheet('Annual')?.[0]?.[0]).toBe('JDG · Annual check');
+    expect(fake.mails).toHaveLength(mails);
+  });
+
+  it('forgetTrashed marks a file moved to the trash as deleted', () => {
+    [
+      ...fake.drive.files.values(),
+    ]
+      .find(({ name }) => name.endsWith('_Acme_Payment.pdf'))
+      ?.setTrashed(true);
+
+    fake.run('forgetTrashed');
+
+    const [header = [], ...rows] = fake.sheet('Index') ?? [];
+    const payment = rows.find((row) =>
+      String(row[header.indexOf('fileName')]).endsWith('_Acme_Payment.pdf'),
+    );
+    expect(payment?.[header.indexOf('status')]).toBe('deleted');
+  });
+});

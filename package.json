@@ -13,18 +13,44 @@
     "url": "https://github.com/kurovskyiii/jdg-engine.git"
   },
   "type": "module",
+  "main": "./src/main.ts",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "test": "node --test",
-    "lint:check": "biome check",
-    "lint:fix": "biome check --write",
-    "workflows:check": "actionlint -color",
-    "secrets:check": "betterleaks git . --redact --no-banner",
-    "check": "bun run lint:check && bun run test && node scripts/build.mjs --env-file .env.example && bun run workflows:check && bun run secrets:check",
-    "deploy": "node scripts/build.mjs && clasp push --force"
+    "build": "bun scripts/build.ts",
+    "check": "bun run --sequential 'check:*' test",
+    "check:build": "bun scripts/build.ts --env-file .env.example",
+    "check:docs-published:tsc": "bun .droneey/constitution/presets.gen/bun/published-declaration-documented.ts @.droneey/constitution/presets.gen/bun/generated-file.globs",
+    "check:docs:tsc": "bun .droneey/constitution/presets.gen/bun/comment-is-of-a-known-kind.documentation.ts @.droneey/constitution/presets.gen/bun/generated-file.globs",
+    "check:format:biome": "biome format",
+    "check:format:rumdl": "rumdl fmt --check .",
+    "check:format:tombi": "tombi format --check",
+    "check:lint:actionlint": "actionlint -pyflakes=",
+    "check:lint:biome": "biome check --formatter-enabled=false --error-on-warnings",
+    "check:lint:rumdl": "rumdl check .",
+    "check:lint:tombi": "tombi lint",
+    "check:lint:yamllint": "bash .droneey/constitution/presets.gen/bun/run-on-files.sh '*.yaml' '*.yml' -- yamllint --strict",
+    "check:published-dependencies:tsc": "bun .droneey/constitution/presets.gen/bun/published-declaration-names-no-own-dependency.ts @.droneey/constitution/presets.gen/bun/generated-file.globs",
+    "check:secrets:betterleaks": "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=diff.renames GIT_CONFIG_VALUE_0=false betterleaks git . --redact --no-banner && betterleaks git . --pre-commit --redact --no-banner && betterleaks git . --pre-commit --staged --redact --no-banner",
+    "check:types:tsc": "tsc -b",
+    "deploy": "bun run build && clasp push --force",
+    "fix": "bun run --sequential 'fix:*'",
+    "fix:format:biome": "biome format --write",
+    "fix:format:rumdl": "rumdl fmt .",
+    "fix:format:tombi": "tombi format",
+    "fix:lint:biome": "biome check --write",
+    "fix:lint:rumdl": "rumdl check --fix .",
+    "fixtures": "CI=1 bun --config=./bunfig.e2e.toml test tests/fixtures",
+    "presets:check": "bun .droneey/constitution/vendor/program/src/main.ts presets check",
+    "presets:write": "bun .droneey/constitution/vendor/program/src/main.ts presets write",
+    "test": "bun run --parallel 'test:*'",
+    "test:e2e:bun-test": "CI=1 bun --config=./bunfig.e2e.toml test tests/e2e",
+    "test:integration:bun-test": "CI=1 bun --config=./bunfig.integration.toml test",
+    "test:unit:bun-test": "CI=1 bun test"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
-    "@google/clasp": "^3.4.1"
+    "@google/clasp": "^3.4.1",
+    "@types/bun": "^1.4.5",
+    "@types/google-apps-script": "2.0.18",
+    "typescript": "7.0.2"
   }
 }

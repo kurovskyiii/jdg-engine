@@ -1,0 +1,113 @@
+import { buildDocumentRules } from '../documents/build-document-rules.ts';
+import type { SourceDocument } from '../documents/source-document.ts';
+import { openFolder, openIndexBook } from '../integrations/drive-archive.ts';
+import { formatIndex } from '../integrations/format-index.ts';
+import { appendIndexRow, logAction, readIndexRows } from '../integrations/index-sheet.ts';
+import { renameArchived } from '../integrations/maintain-archive.ts';
+import { readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
+import { knowArchive } from '../planning/know-archive.ts';
+import { planBatch } from '../planning/plan-batch.ts';
+import { FolderPath } from '../settings/archive-layout.ts';
+import type { Settings } from '../settings/settings.ts';
+import { extensionOf } from '../text/extension-of.ts';
+
+type File = GoogleAppsScript.Drive.File;
+
+const BATCH_SIZE = 25;
+// Why: Apps Script stops a run after six minutes, and filing the batch needs the rest of them.
+const READING_LIMIT_MS = 270_000;
+
+function takeInbox(settings: Settings): File[] {
+  const files: File[] = [];
+  const iterator = openFolder(settings, {
+    path: FolderPath.Inbox,
+  }).getFiles();
+  while (iterator.hasNext() && files.length < BATCH_SIZE) {
+    const file = iterator.next();
+    if (file.getName().startsWith('.')) {
+      file.setTrashed(true);
+    } else {
+      files.push(file);
+    }
+  }
+  return files;
+}
+
+function readInbox(
+  files: readonly File[],
+  { timeZone }: Settings,
+): Map<
+  string,
+  readonly [
+    File,
+    SourceDocument,
+  ]
+> {
+  const started = Date.now();
+  const read = new Map<
+    string,
+    readonly [
+      File,
+      SourceDocument,
+    ]
+  >();
+  for (const file of files) {
+    if (Date.now() - started > READING_LIMIT_MS) {
+      break;
+    }
+    read.set(file.getId(), [
+      file,
+      {
+        ext: extensionOf(file.getName()),
+        fallbackDate: Utilities.formatDate(file.getDateCreated(), timeZone, 'yyyy-MM-dd'),
+        folderHint: FolderPath.Inbox,
+        id: file.getId(),
+        name: file.getName(),
+        sha256: sha256Of(file.getBlob()),
+        text: readDocumentText(file),
+      },
+    ]);
+  }
+  return read;
+}
+
+export function fileInbox(settings: Settings): void {
+  const files = takeInbox(settings);
+  if (files.length === 0) {
+    return;
+  }
+  const read = readInbox(files, settings);
+  const book = openIndexBook(settings);
+  const planned = planBatch({
+    documents: [
+      ...read.values(),
+    ].map(([, document]) => document),
+    known: knowArchive(readIndexRows(book, settings)),
+    rules: buildDocumentRules(settings),
+  });
+  for (const { renameKnown } of planned) {
+    if (renameKnown) {
+      renameArchived(book, settings, renameKnown);
+    }
+  }
+  for (const entry of planned) {
+    const [file] = read.get(entry.id) ?? [];
+    if (file) {
+      file.moveTo(
+        openFolder(settings, {
+          path: entry.folder,
+          shouldCreate: true,
+        }),
+      );
+      file.setName(entry.fileName);
+      appendIndexRow(book, file, entry);
+      logAction(book, {
+        action: entry.status,
+        from: `${FolderPath.Inbox}/${entry.name}`,
+        notes: entry.notes.join('; '),
+        to: entry.path,
+      });
+    }
+  }
+  formatIndex(book);
+}

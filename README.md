@@ -19,7 +19,7 @@ Known differences (a bank fee, a ZUS offset) go into the `Adjustments` sheet: `p
 Recognised documents: ZUS DRA (PDF, KEDU XML, UPP), contribution holiday (RWS), ZUA/ZWUA/ZZA, ZUS letters and the annual
 health settlement, PIT-5 calculations and payments, PIT-36, KPiR printouts, CFR-1, CEIDG applications, UPOs and extracts,
 bank transfer confirmations, client invoices and contract documents, vendor invoices, contracts, terms and privacy policies.
-Rules live in [`src/20_rules.js`](src/20_rules.js).
+Rules live in [`src/documents/rules`](src/documents/rules), in the order of [`build-document-rules.ts`](src/documents/build-document-rules.ts).
 
 ## Settings
 
@@ -47,7 +47,7 @@ public ones are repository variables and the private ones are the `JDG_ENV` secr
 
 1. Create an Apps Script project at [script.google.com](https://script.google.com) and turn on the Apps Script API
    at [script.google.com/home/usersettings](https://script.google.com/home/usersettings).
-2. Clone this repository, then `mise install` and `bun install`.
+2. Clone this repository and run `mise install`.
 3. Fill in `.env`, including `JDG_SCRIPT_ID`.
 4. `bunx clasp login`, then `bun run deploy`.
 5. In the Apps Script editor run `setup` once and accept the permissions. It creates the folders, the `JDG Index`
@@ -87,29 +87,33 @@ gh secret set CLASPRC_JSON < ~/.clasprc.json
 
 ## Development
 
-| File | Responsibility |
+TypeScript, built for Apps Script by `bun run build`: the engine and its settings become one `dist/Code.gs`, where
+`setup`, `processInbox`, `monthlyCheck`, `annualCheck` and `forgetTrashed` are the only top-level functions.
+
+| Folder | Holds |
 |---|---|
-| `src/00_config.js` | settings from `ENV`, sheet and folder names |
-| `src/10_text.js` | text, dates, amounts, months |
-| `src/20_rules.js` | document types: how to recognise them, what to read, where they go |
-| `src/30_classifier.js` | applies the rules to one document |
-| `src/40_planner.js` | a batch: one date per group, confirmations to their declaration, unique names, duplicates |
-| `src/50_checks.js` | monthly, annual and integrity checks, report texts |
-| `src/60_archive.js` | Drive: folders, OCR, checksums |
-| `src/61_index.js` | Index, Log and Adjustments sheets |
-| `src/70_views.js` | Monthly, Summary and Annual sheets, Index formatting |
-| `src/80_inbox.js` | the inbox run |
-| `src/90_main.js` | entry points |
+| `src/settings` | the JDG_* settings, folder and sheet names |
+| `src/calendar`, `src/text` | dates, months, amounts, file names |
+| `src/documents` | document types: how to recognise them, what to read, where they go |
+| `src/planning` | a batch: one date per group, confirmations to their declaration, unique names, duplicates |
+| `src/checks` | monthly, annual and integrity checks, report texts |
+| `src/integrations` | Drive, Sheets, OCR, mail and triggers: everything that calls Apps Script |
+| `src/entrypoints`, `src/main.ts` | the runs the triggers start |
 
-`bun run build` joins the settings and `src/` into `dist/Code.gs`. `bun run check` lints, tests and scans for secrets.
+The code follows [droneey/constitution](https://github.com/droneey/constitution), as `constitution.yaml` declares.
+Its presets in `.droneey/constitution/presets.gen` configure TypeScript, Biome, bun test, rumdl, yamllint, tombi,
+lefthook and betterleaks; `bun run check` runs them all, and the tests. To write or check the presets against a working
+tree of the constitution, set `CONSTITUTION_HOME` to it in `mise.local.toml` and run `mise install`, then
+`bun run presets:write` or `bun run presets:check`.
 
-Tests run with `node --test`:
+Tests run with `bun test`:
 
-- `test/unit` — synthetic documents through the rules and the planner, the checks, and the whole `Code.gs` in an
-  in-memory Apps Script emulator (`test/support/gas.mjs`), from `setup` on an empty Drive to the reports.
-- `test/private` — the same on a copy of a real archive, skipped unless `JDG_FIXTURES` points to a folder with
-  `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json` and `jdg.env`. Such data stays out of the repository.
-  After an intended change of output, record it again: `JDG_RECORD=1 JDG_FIXTURES=… node --test test/private`.
+- `src/**/*.test.ts` — the rules, the planner and the checks, covered in full.
+- `tests/e2e` — the built `Code.gs` in an in-memory Apps Script (`tests/support`), from `setup` on an empty Drive to
+  the reports.
+- `tests/fixtures` — the same on a copy of a real archive, run by `bun run fixtures` with `JDG_FIXTURES` naming a
+  folder with `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json` and `jdg.env`. Such data stays out
+  of the repository. After an intended change of output, record it again with `JDG_RECORD=1`.
 
 ## License
 

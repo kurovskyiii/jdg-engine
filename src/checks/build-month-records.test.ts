@@ -1,0 +1,324 @@
+import { describe, expect, it } from 'bun:test';
+
+import { SAMPLE_SETTINGS, SETTINGS_WITHOUT_CLIENT } from '../settings/settings.fixtures.ts';
+import { buildMonthRecords } from './build-month-records.ts';
+import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
+import type { Adjustment, IndexRow } from './index-row.ts';
+import type { MonthRecord } from './month-record.ts';
+import { Status } from './status.ts';
+
+const monthOf = (
+  rows: readonly IndexRow[],
+  month: string,
+  adjustments: readonly Adjustment[] = [],
+): MonthRecord => {
+  const [record] = buildMonthRecords({
+    adjustments,
+    months: [
+      month,
+    ],
+    rows,
+    settings: SAMPLE_SETTINGS,
+  });
+  if (!record) {
+    throw new Error('no record');
+  }
+  return record;
+};
+
+const replaced = (test: (row: IndexRow) => boolean, fields: Partial<IndexRow>): IndexRow[] =>
+  FEBRUARY.map((row) =>
+    test(row)
+      ? {
+          ...row,
+          ...fields,
+        }
+      : row,
+  );
+
+const checkIsZusPayment = ({ party, docType }: IndexRow): boolean =>
+  party === 'ZUS' && docType === 'Payment';
+
+describe('buildMonthRecords', () => {
+  it('finds a complete month OK', () => {
+    const record = monthOf(FEBRUARY, '2026-02');
+
+    expect(record.statuses.status).toBe(Status.Ok);
+    expect(record.issues).toEqual([]);
+    expect(record.diffPct).toBe(-10);
+  });
+
+  it('reports every missing document of an empty month', () => {
+    const record = monthOf([], '2026-03');
+
+    expect(record.issues).toEqual([
+      'no client invoice',
+      'no DRA for 2026-02',
+      'no ZUS payment for 2026-02',
+    ]);
+    expect(record.statuses).toMatchObject({
+      invoice: Status.Bad,
+      pit: Status.NotApplicable,
+      received: Status.NotApplicable,
+      upp: Status.NotApplicable,
+    });
+  });
+
+  it('does not expect an invoice in the first month without one, nor without a client', () => {
+    expect(monthOf([], '2026-01').statuses.invoice).toBe(Status.NotApplicable);
+    const [record] = buildMonthRecords({
+      adjustments: [],
+      months: [
+        '2026-03',
+      ],
+      rows: [],
+      settings: SETTINGS_WITHOUT_CLIENT,
+    });
+    expect(record?.statuses.invoice).toBe(Status.NotApplicable);
+  });
+
+  it('reports an unpaid invoice and a declaration without its confirmation', () => {
+    const rows = FEBRUARY.filter(
+      ({ docType, fileName }) => docType !== 'Payment' || fileName.includes('UPP'),
+    ).filter(({ fileName }) => !fileName.includes('UPP'));
+
+    expect(monthOf(rows, '2026-02').issues).toEqual([
+      'invoice not paid / no bank confirmation',
+      'no UPP for DRA 2026-01',
+      'no ZUS payment for 2026-01',
+    ]);
+  });
+
+  it('reports a ZUS payment that does not match the DRA', () => {
+    expect(
+      monthOf(
+        replaced(checkIsZusPayment, {
+          amount: -600,
+        }),
+        '2026-02',
+      ).issues,
+    ).toEqual([
+      'ZUS paid 600.00 vs DRA 1000.00',
+    ]);
+  });
+
+  it('takes an offset from Adjustments as part of the ZUS payment', () => {
+    const record = monthOf(
+      replaced(checkIsZusPayment, {
+        amount: -600,
+      }),
+      '2026-02',
+      [
+        {
+          amount: 400,
+          month: '2026-01',
+          party: 'ZUS',
+        },
+      ],
+    );
+
+    expect(record.statuses.zus).toBe(Status.Ok);
+    expect(record.issues).toEqual([
+      'ZUS offset 400.00 (Adjustments)',
+    ]);
+    expect(record.statuses.offset).toBe(Status.Info);
+  });
+
+  it('explains a bank fee from Adjustments in the difference of a client payment', () => {
+    const record = monthOf(FEBRUARY, '2026-02', [
+      {
+        amount: 20,
+        month: '2026-02',
+        party: 'Acme',
+      },
+    ]);
+
+    expect(record.fee).toBe(20);
+    expect(record.statuses.diff).toBe(Status.Ok);
+    expect(record.issues).toEqual([
+      'bank fee 20.00 (Adjustments)',
+    ]);
+  });
+
+  it('flags a client payment off the usual difference', () => {
+    const record = monthOf(
+      replaced(({ docType, party }) => docType === 'Payment' && party === 'Acme', {
+        amount: 8000,
+      }),
+      '2026-02',
+    );
+
+    expect(record.statuses.diff).toBe(Status.Warn);
+    expect(record.issues).toEqual([
+      'received -20.0% vs invoice (usual -10%)',
+    ]);
+  });
+
+  it('reports a PIT payment missing or off the PIT-5', () => {
+    const unpaid = FEBRUARY.filter(({ docType }) => docType !== 'PIT-Payment');
+
+    expect(monthOf(unpaid, '2026-02').issues).toEqual([
+      'no PIT payment for 2026-01',
+    ]);
+    expect(
+      monthOf(
+        replaced(({ docType }) => docType === 'PIT-Payment', {
+          amount: -900,
+        }),
+        '2026-02',
+      ).issues,
+    ).toEqual([
+      'PIT paid 900 vs PIT-5 1000',
+    ]);
+  });
+
+  it('needs no ZUS payment for a month of contribution holiday', () => {
+    const rows = [
+      ...FEBRUARY.filter((row) => !checkIsZusPayment(row)),
+      rowOf({
+        docType: 'RWS-Decision',
+        period: '2026-01',
+      }),
+    ];
+
+    expect(monthOf(rows, '2026-02').statuses.zus).toBe(Status.NotApplicable);
+  });
+
+  it('sums the DRA files when the declaration figures are unknown', () => {
+    const rows = replaced(({ docType }) => docType === 'DRA', {
+      data: undefined,
+    });
+
+    expect(monthOf(rows, '2026-02').dra).toBe(1000);
+  });
+
+  it('checks the health base against the income of the month before', () => {
+    const dra = rowOf({
+      data: {
+        health: 900,
+        healthBase: 10_000,
+        total: 1000,
+      },
+      docType: 'DRA',
+      fileName: 'x.xml',
+      period: '2026-02',
+    });
+    const pit5 = (period: string, inc: number): IndexRow =>
+      rowOf({
+        data: {
+          cost: 0,
+          inc,
+          rev: inc,
+          soc: 0,
+        },
+        docType: 'PIT-5',
+        period,
+      });
+
+    expect(
+      monthOf(
+        [
+          dra,
+          pit5('2026-01', 10_000),
+        ],
+        '2026-03',
+      ).statuses.health,
+    ).toBe(Status.Ok);
+    expect(
+      monthOf(
+        [
+          dra,
+          pit5('2026-01', 9000),
+        ],
+        '2026-03',
+      ).issues,
+    ).toContain('health base in DRA 10000.00 ≠ income of 2026-01 9000.00');
+    expect(
+      monthOf(
+        [
+          dra,
+        ],
+        '2026-03',
+      ).statuses.health,
+    ).toBe(Status.NotApplicable);
+  });
+
+  it('accepts the minimum health contribution on an income below it', () => {
+    const dra = rowOf({
+      data: {
+        health: 432.54,
+        healthBase: 4806,
+        total: 432.54,
+      },
+      docType: 'DRA',
+      fileName: 'x.xml',
+      period: '2026-04',
+    });
+    const pit5 = (period: string, inc: number): IndexRow =>
+      rowOf({
+        data: {
+          cost: 0,
+          inc,
+          rev: inc,
+          soc: 0,
+        },
+        docType: 'PIT-5',
+        period,
+      });
+
+    expect(
+      monthOf(
+        [
+          dra,
+          pit5('2026-02', 5000),
+          pit5('2026-03', 6000),
+        ],
+        '2026-05',
+      ).statuses.health,
+    ).toBe(Status.Ok);
+  });
+
+  it('prefers the declaration XML to its copy in the UPP zip, and the last PIT-5 of a period', () => {
+    const rows = [
+      rowOf({
+        data: {
+          health: 1,
+          healthBase: 1,
+          total: 1,
+        },
+        docType: 'DRA',
+        fileName: 'x.xml',
+        period: '2026-02',
+      }),
+      rowOf({
+        data: {
+          health: 2,
+          healthBase: 2,
+          total: 2,
+        },
+        docType: 'DRA',
+        fileName: 'x_UPP.zip',
+        period: '2026-02',
+      }),
+      rowOf({
+        data: {
+          cost: 0,
+          inc: 1,
+          rev: 1,
+          soc: 0,
+        },
+        docType: 'PIT-5',
+        period: '2026-01',
+      }),
+      rowOf({
+        docType: 'PIT-5',
+        period: '2026-01',
+      }),
+    ];
+
+    const record = monthOf(rows, '2026-03');
+
+    expect(record.dra).toBe(1);
+    expect(record.health.status).toBe(Status.NotApplicable);
+  });
+});

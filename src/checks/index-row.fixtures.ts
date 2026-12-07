@@ -1,0 +1,68 @@
+import type { IndexRow } from './index-row.ts';
+
+export const rowOf = (fields: Partial<IndexRow>): IndexRow => ({
+  amount: undefined,
+  data: undefined,
+  date: '',
+  docType: '',
+  fileId: '',
+  fileName: 'file.pdf',
+  folder: '',
+  group: '',
+  party: '',
+  period: '',
+  sha256: '',
+  status: 'filed',
+  ...fields,
+});
+
+export const FEBRUARY: readonly IndexRow[] = [
+  rowOf({
+    amount: 10_000,
+    date: '2026-02-01',
+    docType: 'Invoice',
+    party: 'Acme',
+  }),
+  rowOf({
+    amount: 9000,
+    date: '2026-02-15',
+    docType: 'Payment',
+    party: 'Acme',
+  }),
+  rowOf({
+    amount: 1000,
+    data: {
+      health: 900,
+      healthBase: 10_000,
+      total: 1000,
+    },
+    docType: 'DRA',
+    fileName: 'x_DRA_for-2026-01.xml',
+    party: 'ZUS',
+    period: '2026-01',
+  }),
+  rowOf({
+    docType: 'DRA',
+    fileName: 'x_DRA_for-2026-01_UPP.pdf',
+    party: 'ZUS',
+    period: '2026-01',
+  }),
+  rowOf({
+    amount: -1000,
+    docType: 'Payment',
+    party: 'ZUS',
+    period: '2026-01',
+  }),
+  rowOf({
+    amount: 1000,
+    docType: 'PIT-5',
+    party: 'US',
+    period: '2026-01',
+  }),
+  rowOf({
+    amount: -1000,
+    docType: 'PIT-Payment',
+    party: 'US',
+    period: '2026-01',
+  }),
+];

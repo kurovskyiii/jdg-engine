@@ -1,5 +1,39 @@
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+credentials.json
+id_rsa
+*.secrets
+.npmrc
+**/coverage/
+*.tgz
+.rumdl_cache/
+*.tsbuildinfo
 .DS_Store
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.idea/
+*.log
+**/logs/
+.temp/
+.tmp/
+*.bak
+*.orig
+*~
+**/.env
+**/.env.*
+**/.envrc.local
+!**/.env.example
+!**/.env.sample
+!**/.env.template
+!**/.env.dist
 **/node_modules/
+lefthook-local.yaml
 /dist/
 
 # settings and credentials
@@ -9,3 +43,7 @@
 
 # mise
 mise.local.toml
+**/local/**
+
+# constitution: the local working tree it links to
+/.droneey/constitution/vendor/

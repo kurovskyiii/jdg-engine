@@ -1,0 +1,104 @@
+import { monthRange, previousMonth } from '../calendar/month.ts';
+import { buildMonthRecords } from '../checks/build-month-records.ts';
+import { buildYearRecords } from '../checks/build-year-records.ts';
+import { findIntegrityProblems, selectTracked } from '../checks/find-integrity-problems.ts';
+import type { IndexRow } from '../checks/index-row.ts';
+import type { MonthRecord } from '../checks/month-record.ts';
+import { writeAnnualReport } from '../checks/write-annual-report.ts';
+import { writeMonthlyReport } from '../checks/write-monthly-report.ts';
+import { writeAnnualSheet } from '../integrations/annual-sheet.ts';
+import { checkedAt, today } from '../integrations/clock.ts';
+import { listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
+import { formatAdjustments, formatIndex } from '../integrations/format-index.ts';
+import { readAdjustments, readIndexRows } from '../integrations/index-sheet.ts';
+import { markTrashed, withFigures } from '../integrations/maintain-archive.ts';
+import { writeMonthlySheet } from '../integrations/monthly-sheet.ts';
+import { readFileStates } from '../integrations/read-file-states.ts';
+import { sendReport, sheetLink } from '../integrations/send-report.ts';
+import { writeSummarySheet } from '../integrations/summary-sheet.ts';
+import { EntryStatus } from '../planning/plan-entry.ts';
+import { FolderPath, SheetName } from '../settings/archive-layout.ts';
+import type { Settings } from '../settings/settings.ts';
+
+type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
+
+const filedOf = (rows: readonly IndexRow[]): IndexRow[] =>
+  rows.filter(({ status }) => status === EntryStatus.Filed);
+
+function monthRecordsUpTo(
+  book: Book,
+  settings: Settings,
+  filed: readonly IndexRow[],
+): MonthRecord[] {
+  return buildMonthRecords({
+    adjustments: readAdjustments(book, settings),
+    months: monthRange(settings.firstMonth, previousMonth(today(settings))),
+    rows: filed,
+    settings,
+  });
+}
+
+// Why: on the 21st every month up to the last one is checked, and every archived file for integrity.
+export function runMonthlyCheck(settings: Settings): void {
+  const book = openIndexBook(settings);
+  const rows = withFigures(book, readIndexRows(book, settings));
+  const records = monthRecordsUpTo(book, settings, filedOf(rows));
+  const tracked = selectTracked(rows);
+  const integrity = findIntegrityProblems(
+    tracked,
+    readFileStates(tracked.map(({ fileId }) => fileId)),
+  );
+  const unsorted = listFiles(
+    openFolder(settings, {
+      path: FolderPath.Unsorted,
+    }),
+  ).length;
+  writeMonthlySheet(book, {
+    checkedAt: checkedAt(settings),
+    integrity,
+    records,
+    unsorted,
+  });
+  writeSummarySheet(book, records);
+  formatIndex(book);
+  formatAdjustments(book);
+  if (settings.emailReports) {
+    sendReport(
+      writeMonthlyReport({
+        integrity,
+        link: sheetLink(book, SheetName.Monthly),
+        month: previousMonth(today(settings)),
+        records,
+        unsorted,
+      }),
+    );
+  }
+}
+
+// Why: on the 22nd the year-end documents of every year are checked; a mail goes out only when one
+// is overdue.
+export function runAnnualCheck(settings: Settings): void {
+  const book = openIndexBook(settings);
+  const filed = filedOf(withFigures(book, readIndexRows(book, settings)));
+  const years = buildYearRecords({
+    monthRecords: monthRecordsUpTo(book, settings, filed),
+    rows: filed,
+    settings,
+    today: today(settings),
+  });
+  writeAnnualSheet(book, {
+    checkedAt: checkedAt(settings),
+    years,
+  });
+  const report = writeAnnualReport(years, sheetLink(book, SheetName.Annual));
+  if (settings.emailReports && report) {
+    sendReport(report);
+  }
+}
+
+export function forgetTrashedFiles(settings: Settings): void {
+  const book = openIndexBook(settings);
+  const count = markTrashed(book);
+  formatIndex(book);
+  Logger.log('Marked %s trashed files as deleted.', count);
+}

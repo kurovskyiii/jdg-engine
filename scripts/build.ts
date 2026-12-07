@@ -1,0 +1,134 @@
+// Builds dist/ for Apps Script: Code.gs, the engine bundled with its settings, and appsscript.json.
+// Settings come from an env file (default .env) and from the environment, where a non-empty value
+// wins; JDG_SCRIPT_ID only writes .clasp.json.
+//   bun scripts/build.ts [--env-file <file>]
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import manifest from '../appsscript.json';
+import { parseSettings } from '../src/settings/settings.ts';
+
+const root = path.resolve(import.meta.dirname, '..');
+const DEPLOY_ONLY = new Set([
+  'JDG_SCRIPT_ID',
+]);
+const ENTRY = /export\s*\{([^}]*)\};?\s*$/;
+
+async function readEnvFile(file: string): Promise<Record<string, string>> {
+  const text = await readFile(file, 'utf8').catch(() => '');
+  return Object.fromEntries(
+    text
+      .split('\n')
+      .map((line) => /^\s*(JDG_\w+)\s*=\s*(.*?)\s*$/.exec(line))
+      .flatMap((match) =>
+        match?.[1] === undefined
+          ? []
+          : [
+              [
+                match[1],
+                (match[2] ?? '').replace(/^(['"])(.*)\1$/, '$2'),
+              ],
+            ],
+      ),
+  );
+}
+
+export async function readEnvironment(
+  envFile: string,
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+): Promise<Record<string, string>> {
+  const fromEnvironment = Object.entries(environment).flatMap(([key, value]) =>
+    key.startsWith('JDG_') && value !== undefined && value !== ''
+      ? [
+          [
+            key,
+            value,
+          ],
+        ]
+      : [],
+  );
+  return {
+    ...(await readEnvFile(envFile)),
+    ...Object.fromEntries(fromEnvironment),
+  };
+}
+
+// Why: Apps Script lists and triggers only top-level function declarations, so the bundle stays in
+// one closure and each entry point is a declaration that calls into it.
+export function wrapForAppsScript(bundle: string): string {
+  const match = ENTRY.exec(bundle);
+  const names = (match?.[1] ?? '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
+  const body = match ? bundle.slice(0, match.index) : bundle;
+  const engine = `const JdgEngine = (() => {\n${body}\nreturn { ${names.join(', ')} };\n})();\n`;
+  const entries = names.map((name) => `\nfunction ${name}() {\n  JdgEngine.${name}();\n}\n`);
+  return engine + entries.join('');
+}
+
+export async function bundle(env: Readonly<Record<string, string | undefined>>): Promise<string> {
+  parseSettings(env);
+  const settings = Object.fromEntries(
+    Object.entries(env)
+      .filter(([key]) => !DEPLOY_ONLY.has(key))
+      .sort(([one], [other]) => one.localeCompare(other)),
+  );
+  const result = await Bun.build({
+    define: {
+      // biome-ignore lint/style/useNamingConvention: the identifier src/main.ts declares for Bun to replace.
+      JDG_ENV: JSON.stringify(settings),
+    },
+    entrypoints: [
+      path.join(root, 'src', 'main.ts'),
+    ],
+    format: 'esm',
+    target: 'browser',
+  });
+  const [output] = result.outputs;
+  if (!result.success || output === undefined) {
+    throw new AggregateError(result.logs, 'The bundle failed');
+  }
+  return wrapForAppsScript(await output.text());
+}
+
+async function build(envFile: string): Promise<void> {
+  const env: Readonly<Record<string, string | undefined>> = await readEnvironment(envFile);
+  const code = await bundle(env);
+  await mkdir(path.join(root, 'dist'), {
+    recursive: true,
+  });
+  await writeFile(path.join(root, 'dist', 'Code.gs'), code);
+  await writeFile(
+    path.join(root, 'dist', 'appsscript.json'),
+    `${JSON.stringify(
+      {
+        ...manifest,
+        timeZone: env.JDG_TIME_ZONE ?? manifest.timeZone,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  const scriptId = env.JDG_SCRIPT_ID;
+  if (scriptId) {
+    await writeFile(
+      path.join(root, '.clasp.json'),
+      `${JSON.stringify(
+        {
+          rootDir: 'dist',
+          scriptId,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+  }
+  console.log(`dist/Code.gs: ${code.split('\n').length} lines`);
+}
+
+if (import.meta.main) {
+  const flag = process.argv.indexOf('--env-file');
+  const envFile = flag > 0 ? (process.argv[flag + 1] ?? '.env') : '.env';
+  await build(path.resolve(root, envFile));
+}

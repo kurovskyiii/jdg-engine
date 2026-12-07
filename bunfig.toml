@@ -1,0 +1,16 @@
+[run]
+bun = true
+
+[test]
+randomize = true
+pathIgnorePatterns = [
+  "**/tests/**",
+  "**/*.integration.test.*",
+]
+coverage = false
+preload = [
+  "./.droneey/constitution/presets.gen/bun-test/test-runs-in-a-sandbox.ts",
+]
+
+[install]
+minimumReleaseAge = 259200
