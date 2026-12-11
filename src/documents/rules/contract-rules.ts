@@ -5,60 +5,73 @@ import type { DocumentRule, Placement } from '../document-rule.ts';
 import { anyCounterparty, findCounterparty } from './find-counterparty.ts';
 import { placeInFolder } from './placement.ts';
 
-const HEADING_LENGTH = 160;
-
 // Why: "Warsaw October 31, 2025" is where and when the parties signed, while "dated October 28,
 // 2025" refers to another document.
 const SIGNED_AT =
   /\p{Lu}\p{Ll}+ (?<mn>January|February|March|April|May|June|July|August|September|October|November|December) (?<d>\d{1,2}), (?<y>20\d\d)/u;
 
-const NUMBERED_DOCUMENTS: readonly (readonly [
+// Why: a scan's OCR reads the Ukrainian column and the English one in either order and reads "№"
+// as "Ne", "No" or "Мо" and a 1 as "l", so a title is looked for in both languages over the whole
+// text, in capitals, as only titles are written.
+const NUMERO = String.raw`(?:№|N[eoо°]|Ne|No|Мо|Ме|Ло|N)\s?([0-9lIОO|]{1,3})`;
+
+const NUMBERED_TITLES: readonly (readonly [
   RegExp,
   string,
 ])[] = [
   [
-    /ADDENDUM No\.? ?(\d+)/i,
+    /ADDENDUM N[o0O]\.? ?(\d+)/,
     'Addendum',
   ],
   [
-    /APPENDIX No\.? ?(\d+)/i,
+    new RegExp(`ДОДАТКОВА УГОДА ?${NUMERO}`),
+    'Addendum',
+  ],
+  [
+    /APPENDIX N[o0O]\.? ?(\d+)/,
     'Appendix',
   ],
   [
-    /LICENSE RIGHTS NO\.? ?(\d+)/i,
+    new RegExp(`ДОДАТОК ?${NUMERO} до`),
+    'Appendix',
+  ],
+  [
+    /LICENSE RIGHTS N[O0]\.? ?(\d+)/,
+    'Act',
+  ],
+  [
+    new RegExp(String.raw`\b[AА][KК][TТ] ?${NUMERO}(?=\s)`),
     'Act',
   ],
 ];
+const CERTIFICATE = /ACCEPTANCE AND TRANSFER.{0,40}CERTIFICATE|[AА][KК][TТ] ПРИЙМАННЯ-ПЕРЕДАЧ/;
 
-function contractDocType(heading: string): string {
-  for (const [pattern, type] of NUMBERED_DOCUMENTS) {
-    const number = pattern.exec(heading)?.[1];
-    if (number !== undefined) {
-      return `${type}-${padTwo(number)}`;
+const readNumber = (digits: string): number =>
+  Number(digits.replace(/[Il|]/g, '1').replace(/[OО]/g, '0'));
+
+function contractDocType(text: string): string {
+  for (const [title, type] of NUMBERED_TITLES) {
+    const digits = title.exec(text)?.[1];
+    if (digits !== undefined) {
+      return `${type}-${padTwo(readNumber(digits))}`;
     }
   }
-  return /ACCEPTANCE AND TRANSFER.{0,40}CERTIFICATE/i.test(heading)
-    ? 'Acceptance-Certificate'
-    : 'License-Agreement';
+  return CERTIFICATE.test(text) ? 'Acceptance-Certificate' : 'License-Agreement';
 }
 
-// Why: OCR of a bilingual scan reads the Ukrainian column first and misreads "№ 11", so a scan named
-// in the archive's own scheme, such as "2026-09-30_Factor_Act-11_Signed-Paper.pdf", keeps its type
-// and its paper variant.
-const NAMED_TYPE =
-  /_((?:Act|Addendum|Appendix)-\d\d|Acceptance-Certificate|License-Agreement)(?=[_.])/;
-const SIGNED_PAPER = /_Signed-Paper(?=[_.])/;
+const paperVariant = (isScan: boolean | undefined): string | undefined =>
+  isScan === true ? 'Signed-Paper' : undefined;
 
 const clientContractRule = (client: Client, contract: RegExp): DocumentRule => ({
   extensions: [
     'pdf',
   ],
-  extract: ({ text, name }) => ({
+  extract: ({ text, isScan }) => ({
     date: findDate(text, [
       SIGNED_AT,
     ]),
-    docType: NAMED_TYPE.exec(name)?.[1] ?? contractDocType(text.slice(0, HEADING_LENGTH)),
-    variant: SIGNED_PAPER.test(name) ? 'Signed-Paper' : undefined,
+    docType: contractDocType(text),
+    variant: paperVariant(isScan),
   }),
   id: 'CLIENT_CONTRACT_DOCS',
   party: client.name,
@@ -93,8 +106,9 @@ const vendorDocumentRule = (
   extensions: [
     'pdf',
   ],
-  extract: ({ text }) => ({
+  extract: ({ text, isScan }) => ({
     party: findCounterparty(settings.vendors, text),
+    variant: paperVariant(isScan),
   }),
   id,
   place: placeWithParty,
@@ -111,11 +125,12 @@ const vendorContractRule = (settings: Settings): DocumentRule => ({
   extensions: [
     'pdf',
   ],
-  extract: ({ text }) => ({
+  extract: ({ text, isScan }) => ({
     date: findDate(text, [
       /Zawarta w dniu (?<d>\d\d)\.(?<m>\d\d)\.(?<y>20\d\d)/,
     ]),
     party: findCounterparty(settings.vendors, text),
+    variant: paperVariant(isScan),
   }),
   id: 'VENDOR_CONTRACT',
   place: placeWithParty,

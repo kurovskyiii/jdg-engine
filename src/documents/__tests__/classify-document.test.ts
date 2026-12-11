@@ -17,6 +17,7 @@ describe('classifyDocument', () => {
       {
         ext: document.ext,
         fallbackDate: document.fallbackDate,
+        isScan: document.isScan === true,
         name: document.name ?? 'scan.pdf',
         text: document.text,
       },

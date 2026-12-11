@@ -4,7 +4,7 @@ import { openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatIndex } from '../integrations/format-index.ts';
 import { appendIndexRow, logAction, readIndexRows } from '../integrations/index-sheet.ts';
 import { renameArchived } from '../integrations/maintain-archive.ts';
-import { readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
+import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
 import { knowArchive } from '../planning/know-archive.ts';
 import { planBatch } from '../planning/plan-batch.ts';
 import { FolderPath } from '../settings/archive-layout.ts';
@@ -62,6 +62,7 @@ function readInbox(
         fallbackDate: Utilities.formatDate(file.getDateCreated(), timeZone, 'yyyy-MM-dd'),
         folderHint: FolderPath.Inbox,
         id: file.getId(),
+        isScan: checkIsScan(file),
         name: file.getName(),
         sha256: sha256Of(file.getBlob()),
         text: readDocumentText(file),

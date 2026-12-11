@@ -3,6 +3,7 @@ import { Section } from '../document-rule.ts';
 interface CaseDocument {
   readonly ext: string;
   readonly fallbackDate?: string | undefined;
+  readonly isScan?: boolean;
   readonly name?: string | undefined;
   readonly text: string;
 }
@@ -627,17 +628,50 @@ const CONTRACTS: readonly Case[] = [
     },
   ],
   [
-    'a signed paper act scanned and named in the archive scheme',
+    'a scan of a signed act, read in Ukrainian first',
     {
       ext: 'pdf',
-      name: '2026-09-30_Acme_Act-11_Signed-Paper.pdf',
-      text: 'AKT Noll 7/2025 Acme Ltd. Warsaw September 30, 2026',
+      isScan: true,
+      text: 'AKT Noll ПРИЙНЯТТЯ ТА ПЕРЕДАЧІ до Договору № 7/2025 Acme Ltd. Warsaw September 30, 2026',
     },
     {
       date: '2026-09-30',
       docType: 'Act-11',
       rule: 'CLIENT_CONTRACT_DOCS',
       variant: 'Signed-Paper',
+    },
+  ],
+  [
+    'a scan of an addendum read in Ukrainian',
+    {
+      ext: 'pdf',
+      isScan: true,
+      text: 'ДОДАТКОВА УГОДА Ne 1 ДО ДОГОВОРУ № 7/2025 Acme Ltd',
+    },
+    {
+      docType: 'Addendum-01',
+      variant: 'Signed-Paper',
+    },
+  ],
+  [
+    'a scan of an appendix read in Ukrainian',
+    {
+      ext: 'pdf',
+      text: 'ДОДАТОК Ne 1 до Договору № 7/2025 Acme Ltd',
+    },
+    {
+      docType: 'Appendix-01',
+      variant: undefined,
+    },
+  ],
+  [
+    'a scan of an acceptance certificate read in Ukrainian',
+    {
+      ext: 'pdf',
+      text: 'АКТ ПРИЙМАННЯ-ПЕРЕДАЧІ прав 7/2025 Acme Ltd',
+    },
+    {
+      docType: 'Acceptance-Certificate',
     },
   ],
   [

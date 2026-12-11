@@ -91,6 +91,23 @@ export function readDocumentText(file: GoogleAppsScript.Drive.File): string {
   }
 }
 
+// Why: a scanner or a phone camera makes a PDF of pictures without fonts; a scan this archive's own
+// tools gave a text layer says so in its metadata.
+export const SCAN_MARK = 'Scan of the signed paper original';
+const PDF_HEADER = '%PDF';
+
+export function checkIsScan(file: GoogleAppsScript.Drive.File): boolean {
+  const ext = extensionOf(file.getName());
+  if (IMAGE.test(ext)) {
+    return true;
+  }
+  if (ext !== 'pdf') {
+    return false;
+  }
+  const bytes = file.getBlob().getDataAsString('ISO-8859-1');
+  return bytes.startsWith(PDF_HEADER) && (!bytes.includes('/Font') || bytes.includes(SCAN_MARK));
+}
+
 const BYTE_MASK = 0xff;
 const HEX = 16;
 

@@ -5,7 +5,7 @@ import type { SourceDocument } from './source-document.ts';
 
 export const METADATA_DATE = 'date from file metadata';
 
-type Classified = Pick<SourceDocument, 'ext' | 'fallbackDate' | 'name' | 'text'>;
+type Classified = Pick<SourceDocument, 'ext' | 'fallbackDate' | 'isScan' | 'name' | 'text'>;
 
 const checkMeetsCondition = ({ all = [], any, none = [] }: Condition, text: string): boolean =>
   all.every((matcher) => matcher.test(text)) &&
@@ -39,6 +39,7 @@ export function classifyDocument(
   const found =
     rule.extract?.({
       ext: document.ext,
+      isScan: document.isScan === true,
       name: document.name,
       text,
       tight: joinSpacedDigits(text),

@@ -16,6 +16,7 @@ export enum Section {
 
 export interface RuleInput {
   readonly ext: string;
+  readonly isScan?: boolean;
   readonly name: string;
   readonly text: string;
   readonly tight: string;
