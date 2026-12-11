@@ -627,6 +627,20 @@ const CONTRACTS: readonly Case[] = [
     },
   ],
   [
+    'a signed paper act scanned and named in the archive scheme',
+    {
+      ext: 'pdf',
+      name: '2026-09-30_Acme_Act-11_Signed-Paper.pdf',
+      text: 'AKT Noll 7/2025 Acme Ltd. Warsaw September 30, 2026',
+    },
+    {
+      date: '2026-09-30',
+      docType: 'Act-11',
+      rule: 'CLIENT_CONTRACT_DOCS',
+      variant: 'Signed-Paper',
+    },
+  ],
+  [
     'the client contract',
     {
       ext: 'pdf',

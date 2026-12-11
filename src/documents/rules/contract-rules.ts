@@ -42,15 +42,23 @@ function contractDocType(heading: string): string {
     : 'License-Agreement';
 }
 
+// Why: OCR of a bilingual scan reads the Ukrainian column first and misreads "№ 11", so a scan named
+// in the archive's own scheme, such as "2026-09-30_Factor_Act-11_Signed-Paper.pdf", keeps its type
+// and its paper variant.
+const NAMED_TYPE =
+  /_((?:Act|Addendum|Appendix)-\d\d|Acceptance-Certificate|License-Agreement)(?=[_.])/;
+const SIGNED_PAPER = /_Signed-Paper(?=[_.])/;
+
 const clientContractRule = (client: Client, contract: RegExp): DocumentRule => ({
   extensions: [
     'pdf',
   ],
-  extract: ({ text }) => ({
+  extract: ({ text, name }) => ({
     date: findDate(text, [
       SIGNED_AT,
     ]),
-    docType: contractDocType(text.slice(0, HEADING_LENGTH)),
+    docType: NAMED_TYPE.exec(name)?.[1] ?? contractDocType(text.slice(0, HEADING_LENGTH)),
+    variant: SIGNED_PAPER.test(name) ? 'Signed-Paper' : undefined,
   }),
   id: 'CLIENT_CONTRACT_DOCS',
   party: client.name,
