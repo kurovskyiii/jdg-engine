@@ -91,7 +91,7 @@ describe('the engine from an empty Drive', () => {
       'JDG/Periods/2026/01/ZUS/2026-02-14_ZUS_DRA_for-2026-01.xml',
       'JDG/Periods/2026/01/ZUS/2026-02-14_ZUS_DRA_for-2026-01_UPP.pdf',
       'JDG/Periods/2026/01/ZUS/2026-02-15_ZUS_Payment_for-2026-01.pdf',
-      'JDG/_Inbox/_Unsorted/photo.pdf',
+      'JDG/_Unsorted/photo.pdf',
     ]);
     expect(fake.sheet('Index')).toHaveLength(8);
   });

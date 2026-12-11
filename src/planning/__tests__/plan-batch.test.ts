@@ -100,7 +100,7 @@ describe('planBatch', () => {
     ],
     [
       'unknown',
-      '_Inbox/_Unsorted/photo.pdf',
+      '_Unsorted/photo.pdf',
     ],
   ])('files %s under its own name', (name, path) => {
     expect(batch.get(name)?.path).toBe(path);
@@ -466,7 +466,7 @@ describe('planBatch', () => {
       '_Archive/Sources/2026-02-01_Office_Contract.docx',
       'Company/ZUS/2026-06-10_ZUS_Letter_UPO.xml',
       'Company/ZUS/2026-06-10_ZUS_Letter_UPO.xsl',
-      '_Inbox/_Unsorted/lonely.xsl',
+      '_Unsorted/lonely.xsl',
     ]);
   });
 });

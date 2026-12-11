@@ -92,7 +92,8 @@ export class AppsScriptFake {
     const root = this.drive.folderAt('JDG');
     this.properties.set('ROOT_ID', root.id);
     for (const path of [
-      '_Inbox/_Unsorted',
+      '_Inbox',
+      '_Unsorted',
       '_System',
       'Periods',
     ]) {

@@ -9,7 +9,7 @@ export enum SheetName {
 
 export enum FolderPath {
   Inbox = '_Inbox',
-  Unsorted = '_Inbox/_Unsorted',
+  Unsorted = '_Unsorted',
   System = '_System',
   Duplicates = '_Archive/Duplicates',
   Sources = '_Archive/Sources',
