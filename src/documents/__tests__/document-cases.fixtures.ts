@@ -642,6 +642,19 @@ const CONTRACTS: readonly Case[] = [
     },
   ],
   [
+    'a scan of an act whose English number OCR lost, titled in Cyrillic on its own line',
+    {
+      ext: 'pdf',
+      isScan: true,
+      text: 'АКТ №11\nприймання-передачі до Договору № 7/2025 Acme Ltd\nLICENSE RIGHTS МОЛІ\nWarsaw September 30, 2026',
+    },
+    {
+      date: '2026-09-30',
+      docType: 'Act-11',
+      variant: 'Signed-Paper',
+    },
+  ],
+  [
     'a scan of an addendum read in Ukrainian',
     {
       ext: 'pdf',

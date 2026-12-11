@@ -40,7 +40,7 @@ const NUMBERED_TITLES: readonly (readonly [
     'Act',
   ],
   [
-    new RegExp(String.raw`\b[AА][KК][TТ] ?${NUMERO}(?=\s)`),
+    new RegExp(String.raw`(?<![\p{L}\d])[AА][KК][TТ] ?${NUMERO}(?=\s)`, 'u'),
     'Act',
   ],
 ];
