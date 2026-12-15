@@ -330,16 +330,15 @@ describe('buildMonthRecords', () => {
     expect(record.health.status).toBe(Status.NotApplicable);
   });
 
-  it('expects the signed act of an invoiced month', () => {
+  it('shows a missing act of an invoiced month without failing the month', () => {
     const record = monthOf(
       FEBRUARY.filter(({ docType }) => docType !== 'Act-04'),
       '2026-02',
     );
 
     expect(record.statuses.act).toBe(Status.Bad);
-    expect(record.issues).toEqual([
-      'no signed act',
-    ]);
+    expect(record.statuses.status).toBe(Status.Ok);
+    expect(record.issues).toEqual([]);
     expect(monthOf([], '2026-03').statuses.act).toBe(Status.NotApplicable);
   });
 

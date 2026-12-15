@@ -180,7 +180,6 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
   const issues = [
     ...problemOf(invoice),
     ...problemOf(received),
-    ...problemOf(act),
     ...problemOf(diff),
     ...(figures.fee
       ? [
@@ -198,10 +197,10 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     ...problemOf(pit),
     ...problemOf(health),
   ];
+  // Why: an act is signed on paper, often months later, so it is shown but never fails a month.
   const judged = [
     invoice,
     received,
-    act,
     diff,
     dra,
     upp,

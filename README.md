@@ -12,7 +12,8 @@ and checks them every month and every year.
   and its payment, the health-contribution base against last month's income, and the integrity of every archived file.
   Result in the `Monthly` and `Summary` sheets and by e-mail.
 - **Checklist.** The `Monthly` sheet is redrawn after every inbox run that filed something, the month under way
-  included: a value opens its file, ⏳ marks a document not due yet (the 20th; the act by the 20th of the next month).
+  included: a value opens its file, ⏳ marks a document not due yet (the 20th; the act by the 20th of the next month). A missing act is shown but
+  never fails a month, the e-mail or the year.
 - **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and, if set,
   the client's tax certificate, each after its deadline. Result in the `Annual` sheet; e-mail only when something is overdue.
 
