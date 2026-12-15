@@ -9,6 +9,9 @@ import { writeMonthlyReport } from '../write-monthly-report.ts';
 import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
 import { yearRecordOf } from './year-record.fixtures.ts';
 
+// Why: long after every due date, so a missing document counts as missing.
+const LONG_AFTER = '2099-01-01';
+
 describe('findIntegrityProblems', () => {
   it('reports files missing, trashed and changed, but not those deleted on purpose', () => {
     const rows = [
@@ -69,6 +72,7 @@ describe('writeMonthlyReport', () => {
     ],
     rows: FEBRUARY,
     settings: SAMPLE_SETTINGS,
+    today: LONG_AFTER,
   });
 
   it('marks a month without issues OK', () => {
@@ -116,6 +120,7 @@ describe('writeMonthlyReport', () => {
       ],
       rows: FEBRUARY,
       settings: SAMPLE_SETTINGS,
+      today: LONG_AFTER,
     });
 
     expect(

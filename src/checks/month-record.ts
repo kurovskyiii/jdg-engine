@@ -1,15 +1,29 @@
 import type { HealthBase } from './health-base.ts';
 import type { Status } from './status.ts';
 
+export type DocumentKey =
+  | 'act'
+  | 'dra'
+  | 'invoice'
+  | 'pit5'
+  | 'pitPaid'
+  | 'received'
+  | 'upp'
+  | 'zus';
+
+export type DocumentLinks = Readonly<Partial<Record<DocumentKey, string>>>;
+
 export interface MonthFigures {
   readonly diffPct: number | undefined;
   readonly dra: number;
   readonly fee: number;
+  readonly hasAct: boolean;
   readonly hasDra: boolean;
   readonly hasUpp: boolean;
   readonly health: HealthBase;
   readonly invoiced: number;
   readonly isHoliday: boolean;
+  readonly links: DocumentLinks;
   readonly month: string;
   readonly offset: number;
   readonly period: string;
@@ -20,6 +34,7 @@ export interface MonthFigures {
 }
 
 export interface MonthStatuses {
+  readonly act: Status;
   readonly diff: Status;
   readonly dra: Status;
   readonly health: Status;

@@ -11,6 +11,7 @@ export enum Color {
   Bad = '#f4cccc',
   NotApplicable = '#f3f3f3',
   Info = '#cfe2f3',
+  Pending = '#e8eaf6',
   Head = '#434343',
   Total = '#e8eaed',
   White = '#ffffff',
@@ -26,6 +27,7 @@ export const STATUS_COLORS: Readonly<Record<Status, Color>> = {
   [Status.Bad]: Color.Bad,
   [Status.NotApplicable]: Color.NotApplicable,
   [Status.Info]: Color.Info,
+  [Status.Pending]: Color.Pending,
 };
 
 export const MONEY = '#,##0.00';

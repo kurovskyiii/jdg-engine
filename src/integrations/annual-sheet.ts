@@ -29,6 +29,7 @@ const MARKS: Readonly<Record<Status, string>> = {
   [Status.Warn]: '⚠',
   [Status.Bad]: '✗',
   [Status.Info]: '✗',
+  [Status.Pending]: 'not due',
 };
 
 const STATUS_LABELS: Readonly<Partial<Record<Status, string>>> = {

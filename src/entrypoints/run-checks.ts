@@ -1,4 +1,4 @@
-import { monthRange, previousMonth } from '../calendar/month.ts';
+import { monthOf, monthRange, previousMonth } from '../calendar/month.ts';
 import { buildMonthRecords } from '../checks/build-month-records.ts';
 import { buildYearRecords } from '../checks/build-year-records.ts';
 import { findIntegrityProblems, selectTracked } from '../checks/find-integrity-problems.ts';
@@ -25,34 +25,65 @@ type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 const filedOf = (rows: readonly IndexRow[]): IndexRow[] =>
   rows.filter(({ status }) => status === EntryStatus.Filed);
 
+interface RecordsInput {
+  readonly book: Book;
+  readonly filed: readonly IndexRow[];
+  readonly lastMonth: string;
+}
+
 function monthRecordsUpTo(
-  book: Book,
   settings: Settings,
-  filed: readonly IndexRow[],
+  { book, filed, lastMonth }: RecordsInput,
 ): MonthRecord[] {
   return buildMonthRecords({
     adjustments: readAdjustments(book, settings),
-    months: monthRange(settings.firstMonth, previousMonth(today(settings))),
+    months: monthRange(settings.firstMonth, lastMonth),
     rows: filed,
     settings,
+    today: today(settings),
   });
+}
+
+const unsortedCount = (settings: Settings): number =>
+  listFiles(
+    openFolder(settings, {
+      path: FolderPath.Unsorted,
+    }),
+  ).length;
+
+// Why: the Monthly sheet is a checklist, so it shows the month under way too and is redrawn whenever
+// the inbox files something; the integrity of every file is still checked only on the 21st.
+export function refreshMonthlySheet(book: Book, settings: Settings): void {
+  const filed = filedOf(withFigures(book, readIndexRows(book, settings)));
+  const records = monthRecordsUpTo(settings, {
+    book,
+    filed,
+    lastMonth: monthOf(today(settings)),
+  });
+  writeMonthlySheet(book, {
+    checkedAt: checkedAt(settings),
+    integrity: undefined,
+    records,
+    unsorted: unsortedCount(settings),
+  });
+  writeSummarySheet(book, records);
 }
 
 // Why: on the 21st every month up to the last one is checked, and every archived file for integrity.
 export function runMonthlyCheck(settings: Settings): void {
   const book = openIndexBook(settings);
   const rows = withFigures(book, readIndexRows(book, settings));
-  const records = monthRecordsUpTo(book, settings, filedOf(rows));
+  const records = monthRecordsUpTo(settings, {
+    book,
+    filed: filedOf(rows),
+    lastMonth: monthOf(today(settings)),
+  });
   const tracked = selectTracked(rows);
   const integrity = findIntegrityProblems(
     tracked,
     readFileStates(tracked.map(({ fileId }) => fileId)),
   );
-  const unsorted = listFiles(
-    openFolder(settings, {
-      path: FolderPath.Unsorted,
-    }),
-  ).length;
+  const unsorted = unsortedCount(settings);
   writeMonthlySheet(book, {
     checkedAt: checkedAt(settings),
     integrity,
@@ -81,7 +112,11 @@ export function runAnnualCheck(settings: Settings): void {
   const book = openIndexBook(settings);
   const filed = filedOf(withFigures(book, readIndexRows(book, settings)));
   const years = buildYearRecords({
-    monthRecords: monthRecordsUpTo(book, settings, filed),
+    monthRecords: monthRecordsUpTo(settings, {
+      book,
+      filed,
+      lastMonth: previousMonth(today(settings)),
+    }),
     rows: filed,
     settings,
     today: today(settings),

@@ -5,6 +5,7 @@ export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
   diffPct: undefined,
   dra: 0,
   fee: 0,
+  hasAct: true,
   hasDra: true,
   hasUpp: true,
   health: {
@@ -13,6 +14,7 @@ export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
   invoiced: 0,
   isHoliday: false,
   issues: [],
+  links: {},
   month,
   offset: 0,
   period: month,
@@ -20,6 +22,7 @@ export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
   pitPaid: 0,
   received: 0,
   statuses: {
+    act: status,
     diff: status,
     dra: status,
     health: status,

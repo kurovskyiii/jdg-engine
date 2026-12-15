@@ -1,5 +1,5 @@
 import { yearOf } from '../calendar/month.ts';
-import type { MonthRecord } from '../checks/month-record.ts';
+import type { DocumentKey, MonthRecord } from '../checks/month-record.ts';
 import { Status } from '../checks/status.ts';
 import { SheetName } from '../settings/archive-layout.ts';
 import { firstDayOf } from './month-date.ts';
@@ -30,14 +30,30 @@ const UPP_WIDTH = 45;
 const STATUS_WIDTH = 80;
 const NOTES_WIDTH = 460;
 const LEGEND =
-  'green = OK, yellow = check, red = missing / mismatch, blue = explained by Adjustments   ·   ' +
+  'green = OK, yellow = check, red = missing / mismatch, blue = explained by Adjustments, ' +
+  'violet ⏳ = not due yet   ·   a value opens its file   ·   ' +
   "Health = DRA health base equals last month's income (PIT-5)";
 
 const STATUS_LABELS: Readonly<Partial<Record<Status, string>>> = {
   [Status.Ok]: '✓ OK',
   [Status.Warn]: '⚠ check',
   [Status.Bad]: '✗ fix',
+  [Status.Pending]: '⏳ open',
 };
+
+const MISSING_MARKS: Readonly<Partial<Record<Status, string>>> = {
+  [Status.Bad]: '✗',
+  [Status.Pending]: '⏳',
+};
+
+// Why: a formula keeps the cell's number, so a linked amount still sums and keeps its format.
+function linked(link: string | undefined, value: number | string): number | string {
+  if (link === undefined) {
+    return value;
+  }
+  const shown = typeof value === 'number' ? String(value) : `"${value}"`;
+  return `=HYPERLINK("${link}", ${shown})`;
+}
 
 const tick = (status: Status): string => {
   if (status === Status.Ok) {
@@ -46,23 +62,47 @@ const tick = (status: Status): string => {
   return status === Status.Warn ? '⚠' : '—';
 };
 
-const orBlank = (amount: number): number | string => amount || '';
-
 const colored =
   (key: keyof MonthRecord['statuses']) =>
   (record: MonthRecord): Color =>
     STATUS_COLORS[record.statuses[key]];
 
+interface DocumentCell {
+  readonly document: DocumentKey;
+  readonly label: string;
+  readonly status: keyof MonthRecord['statuses'];
+}
+
+const missingMark = (record: MonthRecord, status: DocumentCell['status']): string =>
+  MISSING_MARKS[record.statuses[status]] ?? '';
+
 const moneyColumn = (
-  label: string,
+  { label, status, document }: DocumentCell,
   value: (record: MonthRecord) => number,
-  key: keyof MonthRecord['statuses'],
 ): Column<MonthRecord> => ({
-  background: colored(key),
+  background: colored(status),
   format: MONEY,
   label,
-  value: (record) => orBlank(value(record)),
+  value: (record) => {
+    const amount = value(record);
+    const link = record.links[document];
+    if (amount) {
+      return linked(link, amount);
+    }
+    return link ? linked(link, '✓') : missingMark(record, status);
+  },
   width: MONEY_WIDTH,
+});
+
+const tickColumn = ({ label, status, document }: DocumentCell): Column<MonthRecord> => ({
+  align: Align.Center,
+  background: colored(status),
+  label,
+  value: (record) => {
+    const link = record.links[document];
+    return link ? linked(link, '✓') : missingMark(record, status);
+  },
+  width: UPP_WIDTH,
 });
 
 const COLUMNS: readonly Column<MonthRecord>[] = [
@@ -74,8 +114,27 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
     value: ({ month }) => firstDayOf(month),
     width: MONTH_WIDTH,
   },
-  moneyColumn('Invoice', ({ invoiced }) => invoiced, 'invoice'),
-  moneyColumn('Received', ({ received }) => received, 'received'),
+  moneyColumn(
+    {
+      document: 'invoice',
+      label: 'Invoice',
+      status: 'invoice',
+    },
+    ({ invoiced }) => invoiced,
+  ),
+  tickColumn({
+    document: 'act',
+    label: 'Act',
+    status: 'act',
+  }),
+  moneyColumn(
+    {
+      document: 'received',
+      label: 'Received',
+      status: 'received',
+    },
+    ({ received }) => received,
+  ),
   {
     background: colored('diff'),
     format: '0.0',
@@ -90,16 +149,34 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
     value: ({ period }) => firstDayOf(period),
     width: MONTH_WIDTH,
   },
-  moneyColumn('DRA', ({ dra }) => dra, 'dra'),
-  {
-    align: Align.Center,
-    background: colored('upp'),
+  moneyColumn(
+    {
+      document: 'dra',
+      label: 'DRA',
+      status: 'dra',
+    },
+    ({ dra }) => dra,
+  ),
+  tickColumn({
+    document: 'upp',
     label: 'UPP',
-    value: ({ hasUpp }) => (hasUpp ? '✓' : '—'),
-    width: UPP_WIDTH,
+    status: 'upp',
+  }),
+  moneyColumn(
+    {
+      document: 'zus',
+      label: 'ZUS paid',
+      status: 'zus',
+    },
+    ({ zusPaid }) => zusPaid,
+  ),
+  {
+    background: colored('offset'),
+    format: MONEY,
+    label: 'Offset',
+    value: ({ offset }) => offset || '',
+    width: MONEY_WIDTH,
   },
-  moneyColumn('ZUS paid', ({ zusPaid }) => zusPaid, 'zus'),
-  moneyColumn('Offset', ({ offset }) => offset, 'offset'),
   {
     align: Align.Center,
     background: colored('health'),
@@ -107,8 +184,22 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
     value: ({ statuses }) => tick(statuses.health),
     width: NARROW_WIDTH,
   },
-  moneyColumn('PIT-5', ({ pit5 }) => pit5, 'pit'),
-  moneyColumn('PIT paid', ({ pitPaid }) => pitPaid, 'pit'),
+  moneyColumn(
+    {
+      document: 'pit5',
+      label: 'PIT-5',
+      status: 'pit',
+    },
+    ({ pit5 }) => pit5,
+  ),
+  moneyColumn(
+    {
+      document: 'pitPaid',
+      label: 'PIT paid',
+      status: 'pit',
+    },
+    ({ pitPaid }) => pitPaid,
+  ),
   {
     align: Align.Center,
     background: colored('status'),
@@ -194,7 +285,7 @@ function writeYearTotals(sheet: Sheet, row: number, records: readonly MonthRecor
 
 export interface MonthlySheet {
   readonly checkedAt: string;
-  readonly integrity: readonly string[];
+  readonly integrity: readonly string[] | undefined;
   readonly records: readonly MonthRecord[];
   readonly unsorted: number;
 }
@@ -203,9 +294,13 @@ export function writeMonthlySheet(
   book: Book,
   { records, unsorted, integrity, checkedAt }: MonthlySheet,
 ): void {
+  const integrityNote =
+    integrity === undefined
+      ? 'integrity checked on the 21st'
+      : `integrity problems: ${integrity.length}`;
   const sheet = clearSheet(book, {
     name: SheetName.Monthly,
-    subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   integrity problems: ${integrity.length}   ·   ${LEGEND}`,
+    subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   ${integrityNote}   ·   ${LEGEND}`,
     title: 'JDG · Monthly check',
   });
   const table = {
@@ -215,7 +310,7 @@ export function writeMonthlySheet(
   };
   writeTable(sheet, table);
   const after = writeYearTotals(sheet, HEADER_ROW + records.length + GAP, records);
-  if (integrity.length > 0) {
+  if (integrity && integrity.length > 0) {
     sheet
       .getRange(after, 1)
       .setValue('Integrity problems')

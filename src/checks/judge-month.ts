@@ -1,3 +1,4 @@
+import { nextMonth } from '../calendar/month.ts';
 import type { Client } from '../settings/settings.ts';
 import type { MonthFigures, MonthRecord, MonthStatuses } from './month-record.ts';
 import { Status, worstStatus } from './status.ts';
@@ -7,6 +8,23 @@ const CENT = 0.01;
 export interface Judgement {
   readonly client: Client | undefined;
   readonly firstMonth: string;
+  readonly today: string;
+}
+
+// Why: declarations and payments of a month are due on its 20th, and the act signed for it by the
+// 20th of the month after; until then a missing one is still to come, not missing.
+const DUE_DAY = '20';
+
+const dueDateOf = (month: string): string => `${month}-${DUE_DAY}`;
+
+function untilDue(verdict: Verdict, due: string, today: string): Verdict {
+  const [status, issue] = verdict;
+  return status === Status.Bad && today < due
+    ? [
+        Status.Pending,
+        issue,
+      ]
+    : verdict;
 }
 
 type Verdict = readonly [
@@ -42,6 +60,19 @@ function judgeReceived({ invoiced, received }: MonthFigures): Verdict {
   return [
     received ? Status.Ok : Status.Bad,
     'invoice not paid / no bank confirmation',
+  ];
+}
+
+function judgeAct({ invoiced, hasAct }: MonthFigures): Verdict {
+  if (!invoiced) {
+    return [
+      Status.NotApplicable,
+      undefined,
+    ];
+  }
+  return [
+    hasAct ? Status.Ok : Status.Bad,
+    'no signed act',
   ];
 }
 
@@ -133,16 +164,23 @@ const problemOf = ([status, issue]: Verdict): string[] =>
     : [];
 
 export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRecord {
-  const invoice = judgeInvoice(figures, judgement);
-  const received = judgeReceived(figures);
+  const { today } = judgement;
+  const due = dueDateOf(figures.month);
+  const invoice = untilDue(judgeInvoice(figures, judgement), due, today);
+  const received = untilDue(judgeReceived(figures), due, today);
+  const act = untilDue(judgeAct(figures), dueDateOf(nextMonth(figures.month)), today);
   const diff = judgeDiff(figures, judgement);
-  const [dra, upp] = judgeDeclaration(figures);
-  const zus = judgeZus(figures);
-  const pit = judgePit(figures);
+  const [draVerdict, uppVerdict] = judgeDeclaration(figures);
+  const dra = untilDue(draVerdict, due, today);
+  const upp = untilDue(uppVerdict, due, today);
+  // Why: a payment that does not match its declaration is wrong at once, whatever the date.
+  const zus = figures.zusPaid ? judgeZus(figures) : untilDue(judgeZus(figures), due, today);
+  const pit = figures.pitPaid ? judgePit(figures) : untilDue(judgePit(figures), due, today);
   const health = judgeHealth(figures);
   const issues = [
     ...problemOf(invoice),
     ...problemOf(received),
+    ...problemOf(act),
     ...problemOf(diff),
     ...(figures.fee
       ? [
@@ -163,6 +201,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
   const judged = [
     invoice,
     received,
+    act,
     diff,
     dra,
     upp,
@@ -171,6 +210,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     health,
   ].map(([status]) => status);
   const statuses: MonthStatuses = {
+    act: act[0],
     diff: diff[0],
     dra: dra[0],
     health: health[0],

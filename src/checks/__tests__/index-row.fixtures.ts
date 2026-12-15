@@ -30,6 +30,12 @@ export const FEBRUARY: readonly IndexRow[] = [
     party: 'Acme',
   }),
   rowOf({
+    date: '2026-02-28',
+    docType: 'Act-04',
+    fileId: 'act-file',
+    party: 'Acme',
+  }),
+  rowOf({
     amount: 1000,
     data: {
       health: 900,

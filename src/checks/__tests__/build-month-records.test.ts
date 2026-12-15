@@ -10,6 +10,9 @@ import type { MonthRecord } from '../month-record.ts';
 import { Status } from '../status.ts';
 import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
 
+// Why: long after every due date, so a missing document counts as missing.
+const LONG_AFTER = '2099-01-01';
+
 const monthOf = (
   rows: readonly IndexRow[],
   month: string,
@@ -22,6 +25,7 @@ const monthOf = (
     ],
     rows,
     settings: SAMPLE_SETTINGS,
+    today: LONG_AFTER,
   });
   if (!record) {
     throw new Error('no record');
@@ -76,6 +80,7 @@ describe('buildMonthRecords', () => {
       ],
       rows: [],
       settings: SETTINGS_WITHOUT_CLIENT,
+      today: LONG_AFTER,
     });
     expect(record?.statuses.invoice).toBe(Status.NotApplicable);
   });
@@ -323,5 +328,74 @@ describe('buildMonthRecords', () => {
 
     expect(record.dra).toBe(1);
     expect(record.health.status).toBe(Status.NotApplicable);
+  });
+
+  it('expects the signed act of an invoiced month', () => {
+    const record = monthOf(
+      FEBRUARY.filter(({ docType }) => docType !== 'Act-04'),
+      '2026-02',
+    );
+
+    expect(record.statuses.act).toBe(Status.Bad);
+    expect(record.issues).toEqual([
+      'no signed act',
+    ]);
+    expect(monthOf([], '2026-03').statuses.act).toBe(Status.NotApplicable);
+  });
+
+  it('counts what is missing before its due date as still to come', () => {
+    const [record] = buildMonthRecords({
+      adjustments: [],
+      months: [
+        '2026-03',
+      ],
+      rows: [],
+      settings: SAMPLE_SETTINGS,
+      today: '2026-03-19',
+    });
+
+    expect(record?.issues).toEqual([]);
+    expect(record?.statuses).toMatchObject({
+      dra: Status.Pending,
+      invoice: Status.Pending,
+      status: Status.Pending,
+      zus: Status.Pending,
+    });
+  });
+
+  it('gives a month until the 20th of the next one for its act, but none for a wrong payment', () => {
+    const rows = replaced(checkIsZusPayment, {
+      amount: -600,
+    }).filter(({ docType }) => docType !== 'Act-04');
+    const [record] = buildMonthRecords({
+      adjustments: [],
+      months: [
+        '2026-02',
+      ],
+      rows,
+      settings: SAMPLE_SETTINGS,
+      today: '2026-02-10',
+    });
+
+    expect(record?.statuses.act).toBe(Status.Pending);
+    expect(record?.statuses.zus).toBe(Status.Bad);
+  });
+
+  it('links each document to its file, a declaration to its PDF first', () => {
+    const rows = [
+      ...FEBRUARY,
+      rowOf({
+        docType: 'DRA',
+        fileId: 'dra-pdf',
+        fileName: 'x_DRA_for-2026-01.pdf',
+        period: '2026-01',
+      }),
+    ];
+
+    const { links } = monthOf(rows, '2026-02');
+
+    expect(links.act).toBe('https://drive.google.com/file/d/act-file/view');
+    expect(links.dra).toBe('https://drive.google.com/file/d/dra-pdf/view');
+    expect(monthOf([], '2026-03').links).toEqual({});
   });
 });

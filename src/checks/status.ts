@@ -4,11 +4,15 @@ export enum Status {
   Bad = 'bad',
   NotApplicable = 'na',
   Info = 'info',
+  Pending = 'pending',
 }
 
 export function worstStatus(statuses: readonly (Status | undefined)[]): Status {
   if (statuses.includes(Status.Bad)) {
     return Status.Bad;
   }
-  return statuses.includes(Status.Warn) ? Status.Warn : Status.Ok;
+  if (statuses.includes(Status.Warn)) {
+    return Status.Warn;
+  }
+  return statuses.includes(Status.Pending) ? Status.Pending : Status.Ok;
 }

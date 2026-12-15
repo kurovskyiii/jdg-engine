@@ -6,7 +6,7 @@ import { checkHealthBase } from './health-base.ts';
 import type { Adjustment, IndexRow } from './index-row.ts';
 import { checkIsConfirmationOrCopy, checkIsCorrection } from './index-row.ts';
 import { judgeMonth } from './judge-month.ts';
-import type { MonthRecord } from './month-record.ts';
+import type { DocumentLinks, MonthRecord } from './month-record.ts';
 
 const PERCENT = 100;
 
@@ -15,6 +15,35 @@ export interface MonthRecordsInput {
   readonly months: readonly string[];
   readonly rows: readonly IndexRow[];
   readonly settings: Pick<Settings, 'client' | 'firstMonth'>;
+  readonly today: string;
+}
+
+const ACT = /^Act-\d+$/;
+
+// Why: the PDF of a declaration is the one a person can read, so a link goes to it first.
+function linkOf(rows: readonly IndexRow[]): string | undefined {
+  const [first] = [
+    ...rows,
+  ].sort((a, b) => Number(!a.fileName.endsWith('.pdf')) - Number(!b.fileName.endsWith('.pdf')));
+  return first ? `https://drive.google.com/file/d/${first.fileId}/view` : undefined;
+}
+
+function linksOf(
+  documents: Readonly<Record<keyof DocumentLinks, readonly IndexRow[]>>,
+): DocumentLinks {
+  return Object.fromEntries(
+    Object.entries(documents).flatMap(([key, rows]) => {
+      const link = linkOf(rows);
+      return link
+        ? [
+            [
+              key,
+              link,
+            ],
+          ]
+        : [];
+    }),
+  );
 }
 
 const totalOf = (rows: readonly IndexRow[]): number =>
@@ -41,17 +70,18 @@ export function buildMonthRecords({
   adjustments,
   months,
   settings,
+  today,
 }: MonthRecordsInput): MonthRecord[] {
   const figures = readDeclarationFigures(rows);
   const client = settings.client?.name;
   return months.map((month) => {
     const period = previousMonth(month);
-    const ofClient = (docType: string): IndexRow[] =>
+    const ofClient = (docType: string | RegExp): IndexRow[] =>
       rows.filter(
         (row) =>
           client !== undefined &&
           row.party === client &&
-          row.docType === docType &&
+          (typeof docType === 'string' ? row.docType === docType : docType.test(row.docType)) &&
           monthOf(row.date) === month,
       );
     const forPeriod = (test: (row: IndexRow) => boolean): IndexRow[] =>
@@ -59,8 +89,15 @@ export function buildMonthRecords({
     const draDocuments = forPeriod(
       (row) => row.docType === 'DRA' && checkIsReadableDeclaration(row) && !checkIsCorrection(row),
     );
-    const invoiced = totalOf(ofClient('Invoice'));
-    const received = totalOf(ofClient('Payment'));
+    const invoices = ofClient('Invoice');
+    const payments = ofClient('Payment');
+    const acts = ofClient(ACT);
+    const upps = forPeriod((row) => row.docType === 'DRA' && /_UPP/.test(row.fileName));
+    const zusPayments = forPeriod((row) => row.party === 'ZUS' && row.docType === 'Payment');
+    const pit5s = forPeriod((row) => row.docType === 'PIT-5');
+    const pitPayments = forPeriod((row) => row.docType === 'PIT-Payment');
+    const invoiced = totalOf(invoices);
+    const received = totalOf(payments);
     const fee = adjusted(adjustments, client, month);
     const declaredTotal = figures.dra.get(period)?.total;
     return judgeMonth(
@@ -71,20 +108,35 @@ export function buildMonthRecords({
           ? declaredTotal
           : totalOf(draDocuments.filter(({ fileName }) => /\.xml$/.test(fileName))),
         fee,
+        hasAct: acts.length > 0,
         hasDra: draDocuments.length > 0,
-        hasUpp: forPeriod((row) => row.docType === 'DRA' && /_UPP/.test(row.fileName)).length > 0,
+        hasUpp: upps.length > 0,
         health: checkHealthBase(period, figures),
         invoiced,
         isHoliday: forPeriod((row) => /RWS-Decision/.test(row.docType)).length > 0,
+        links: linksOf({
+          act: acts,
+          dra: draDocuments,
+          invoice: invoices,
+          pit5: pit5s,
+          pitPaid: pitPayments,
+          received: payments,
+          upp: upps,
+          zus: zusPayments,
+        }),
         month,
         offset: adjusted(adjustments, 'ZUS', period),
         period,
-        pit5: totalOf(forPeriod((row) => row.docType === 'PIT-5')),
-        pitPaid: totalOf(forPeriod((row) => row.docType === 'PIT-Payment')),
+        pit5: totalOf(pit5s),
+        pitPaid: totalOf(pitPayments),
         received,
-        zusPaid: totalOf(forPeriod((row) => row.party === 'ZUS' && row.docType === 'Payment')),
+        zusPaid: totalOf(zusPayments),
       },
-      settings,
+      {
+        client: settings.client,
+        firstMonth: settings.firstMonth,
+        today,
+      },
     );
   });
 }
