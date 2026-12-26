@@ -5,7 +5,7 @@ const LEGAL_FORM = String.raw`(?:S\.? ?A\.?|sp(?:\.|[oó][lł]ka) ?(?:z ?o\.? ?o
 // Why: a seller printed without labels runs straight into the address, so only a legal form tells
 // where the name ends; after "Sprzedawca:" the next label ends it too.
 const SELLERS: readonly RegExp[] = [
-  new RegExp(String.raw`(?:Sprzedawca|Seller): ([^:]{2,80}?),? ${LEGAL_FORM}`, 'i'),
+  new RegExp(`(?:Sprzedawca|Seller): ([^:]{2,80}?),? ${LEGAL_FORM}`, 'i'),
   /(?:Sprzedawca|Seller): ([^:]{2,60}?) (?:Adres|Address|NIP|VAT|Nabywca|Buyer|BDO|REGON|GIO[SŚ]):?(?= |$)/i,
   new RegExp(String.raw`(?:Sprzedawca|Seller) ([^:\d]{2,80}?),? ${LEGAL_FORM}`, 'i'),
 ];

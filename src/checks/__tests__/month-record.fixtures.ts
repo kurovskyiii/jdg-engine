@@ -4,6 +4,10 @@ import { Status } from '../status.ts';
 export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
   diffPct: undefined,
   dra: 0,
+  expenses: {
+    issues: [],
+    total: 0,
+  },
   fee: 0,
   hasAct: true,
   hasDra: true,
@@ -25,6 +29,7 @@ export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
     act: status,
     diff: status,
     dra: status,
+    expenses: status,
     health: status,
     invoice: status,
     offset: status,

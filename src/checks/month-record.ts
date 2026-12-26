@@ -1,4 +1,5 @@
 import type { HealthBase } from './health-base.ts';
+import type { MonthExpenses } from './match-expenses.ts';
 import type { Status } from './status.ts';
 
 export type DocumentKey =
@@ -16,6 +17,7 @@ export type DocumentLinks = Readonly<Partial<Record<DocumentKey, string>>>;
 export interface MonthFigures {
   readonly diffPct: number | undefined;
   readonly dra: number;
+  readonly expenses: MonthExpenses;
   readonly fee: number;
   readonly hasAct: boolean;
   readonly hasDra: boolean;
@@ -37,6 +39,7 @@ export interface MonthStatuses {
   readonly act: Status;
   readonly diff: Status;
   readonly dra: Status;
+  readonly expenses: Status;
   readonly health: Status;
   readonly invoice: Status;
   readonly offset: Status;

@@ -72,6 +72,19 @@ export function openFolder(
     }, openRoot(settings));
 }
 
+export function folderUrl(settings: Settings, path: string): string | undefined {
+  try {
+    return openFolder(settings, {
+      path,
+    }).getUrl();
+  } catch (error) {
+    if (error instanceof MissingFolderError) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
 export function listFiles(folder: Folder): File[] {
   const files: File[] = [];
   const iterator = folder.getFiles();

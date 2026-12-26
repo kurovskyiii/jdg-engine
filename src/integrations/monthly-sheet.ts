@@ -31,7 +31,7 @@ const STATUS_WIDTH = 80;
 const NOTES_WIDTH = 460;
 const LEGEND =
   'green = OK, yellow = check, red = missing / mismatch, blue = explained by Adjustments, ' +
-  'violet ⏳ = not due yet   ·   a value opens its file   ·   ' +
+  'violet ⏳ = not due yet   ·   a value opens its file, Expenses its folder   ·   ' +
   "Health = DRA health base equals last month's income (PIT-5)";
 
 const STATUS_LABELS: Readonly<Partial<Record<Status, string>>> = {
@@ -61,6 +61,10 @@ const tick = (status: Status): string => {
   }
   return status === Status.Warn ? '⚠' : '—';
 };
+
+export interface MonthRow extends MonthRecord {
+  readonly expensesFolder: string | undefined;
+}
 
 const colored =
   (key: keyof MonthRecord['statuses']) =>
@@ -105,7 +109,7 @@ const tickColumn = ({ label, status, document }: DocumentCell): Column<MonthReco
   width: UPP_WIDTH,
 });
 
-const COLUMNS: readonly Column<MonthRecord>[] = [
+const COLUMNS: readonly Column<MonthRow>[] = [
   {
     align: Align.Left,
     format: MONTH_FORMAT,
@@ -141,6 +145,17 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
     label: 'Δ %',
     value: ({ diffPct }) => (diffPct === undefined ? '' : Math.round(diffPct * TENTHS) / TENTHS),
     width: NARROW_WIDTH,
+  },
+  {
+    background: colored('expenses'),
+    format: MONEY,
+    label: 'Expenses',
+    value: (record) => {
+      const { total } = record.expenses;
+      const shown = total || missingMark(record, 'expenses');
+      return shown ? linked(record.expensesFolder, shown) : '';
+    },
+    width: MONEY_WIDTH,
   },
   {
     align: Align.Left,
@@ -216,6 +231,7 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
 ];
 
 interface YearTotal {
+  expenses: number;
   invoiced: number;
   pit: number;
   received: number;
@@ -227,6 +243,7 @@ function totalsByYear(records: readonly MonthRecord[]): Map<string, YearTotal> {
   for (const record of records) {
     const year = yearOf(record.month);
     const total = years.get(year) ?? {
+      expenses: 0,
       invoiced: 0,
       pit: 0,
       received: 0,
@@ -236,6 +253,7 @@ function totalsByYear(records: readonly MonthRecord[]): Map<string, YearTotal> {
     total.received += record.received;
     total.zus += record.zusPaid + record.offset;
     total.pit += record.pitPaid;
+    total.expenses += record.expenses.total;
     years.set(year, total);
   }
   return years;
@@ -247,6 +265,7 @@ const TOTAL_LABELS = [
   'Received',
   'ZUS',
   'PIT',
+  'Expenses',
 ];
 
 // Why: totals per year stand below the months; the next free row after them is returned.
@@ -259,6 +278,7 @@ function writeYearTotals(sheet: Sheet, row: number, records: readonly MonthRecor
     .sort()
     .forEach((year, index) => {
       const total = years.get(year) ?? {
+        expenses: 0,
         invoiced: 0,
         pit: 0,
         received: 0,
@@ -274,6 +294,7 @@ function writeYearTotals(sheet: Sheet, row: number, records: readonly MonthRecor
             total.received,
             total.zus,
             total.pit,
+            total.expenses,
           ],
         ])
         .setBackground(Color.Total);
@@ -286,7 +307,7 @@ function writeYearTotals(sheet: Sheet, row: number, records: readonly MonthRecor
 export interface MonthlySheet {
   readonly checkedAt: string;
   readonly integrity: readonly string[] | undefined;
-  readonly records: readonly MonthRecord[];
+  readonly records: readonly MonthRow[];
   readonly unsorted: number;
 }
 

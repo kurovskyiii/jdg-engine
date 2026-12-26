@@ -10,7 +10,8 @@ and checks them every month and every year.
   Any file moved back to `_Inbox`, from there or from its folder, is read and filed again.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
 - **Monthly check** (21st). Client invoice, signed act and payment, DRA and its UPP, ZUS payment against the DRA, PIT-5
-  and its payment, the health-contribution base against last month's income, and the integrity of every archived file.
+  and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
+  income, and the integrity of every archived file.
   Result in the `Monthly` and `Summary` sheets and by e-mail.
 - **Checklist.** The `Monthly` sheet is redrawn after every inbox run that filed something, the month under way
   included: a value opens its file, ⏳ marks a document not due yet (the 20th; the act by the 20th of the next month). A missing act is shown but

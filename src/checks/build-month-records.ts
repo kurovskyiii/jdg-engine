@@ -6,6 +6,7 @@ import { checkHealthBase } from './health-base.ts';
 import type { Adjustment, IndexRow } from './index-row.ts';
 import { checkIsConfirmationOrCopy, checkIsCorrection } from './index-row.ts';
 import { judgeMonth } from './judge-month.ts';
+import { matchExpenses } from './match-expenses.ts';
 import type { DocumentLinks, MonthRecord } from './month-record.ts';
 
 const PERCENT = 100;
@@ -74,6 +75,7 @@ export function buildMonthRecords({
 }: MonthRecordsInput): MonthRecord[] {
   const figures = readDeclarationFigures(rows);
   const client = settings.client?.name;
+  const expensesOf = matchExpenses(rows);
   return months.map((month) => {
     const period = previousMonth(month);
     const ofClient = (docType: string | RegExp): IndexRow[] =>
@@ -107,6 +109,7 @@ export function buildMonthRecords({
         dra: declaredTotal
           ? declaredTotal
           : totalOf(draDocuments.filter(({ fileName }) => /\.xml$/.test(fileName))),
+        expenses: expensesOf(month),
         fee,
         hasAct: acts.length > 0,
         hasDra: draDocuments.length > 0,

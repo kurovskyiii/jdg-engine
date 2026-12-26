@@ -126,6 +126,25 @@ describe('the engine from an empty Drive', () => {
     expect(fake.mails).toHaveLength(mails);
   });
 
+  it('processInbox shows an expense in the Monthly and Summary sheets', () => {
+    dropIntoInbox(fake, [
+      {
+        ext: 'pdf',
+        fallbackDate: '2026-02-20',
+        id: 'shop',
+        name: 'shop.pdf',
+        text: 'Faktura Nr FS-1/26/A Nr KSeF: 1 2026-02-18 Data wystawienia Sprzedawca: Blue Door S.A. Nabywca: Jan KOWALSKI Razem do zapłaty: 50,00 PLN',
+      },
+    ]);
+
+    fake.run('processInbox');
+
+    const [, , , header = [], ...rows] = fake.sheet('Monthly') ?? [];
+    const cells = rows.map((row) => String(row[header.indexOf('Expenses')]));
+    expect(cells.find((cell) => cell.includes('HYPERLINK'))).toMatch(/drive\/folder\d+", "✗"\)$/);
+    expect(fake.sheet('Summary')?.[2]).toContain('Expenses');
+  });
+
   it('forgetTrashed marks a file moved to the trash as deleted', () => {
     [
       ...fake.drive.files.values(),

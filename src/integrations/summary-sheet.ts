@@ -10,7 +10,7 @@ type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 const HEADER_ROW = 3;
 const MONTH_WIDTH = 85;
 const AMOUNT_WIDTH = 100;
-const CHART_COLUMN = 7;
+const CHART_COLUMN = 8;
 const CHART_WIDTH = 760;
 const CHART_HEIGHT = 380;
 
@@ -18,6 +18,7 @@ enum SeriesColor {
   Received = '#6aa84f',
   Zus = '#e69138',
   Pit = '#3c78d8',
+  Expenses = '#8e7cc3',
 }
 
 const amountColumn = (
@@ -42,8 +43,9 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
   amountColumn('Received', ({ received }) => received),
   amountColumn('ZUS', ({ zusPaid }) => zusPaid),
   amountColumn('PIT', ({ pitPaid }) => pitPaid),
-  amountColumn('Left', ({ received, zusPaid, pitPaid }) =>
-    roundToCents(received - zusPaid - pitPaid),
+  amountColumn('Expenses', ({ expenses }) => expenses.total),
+  amountColumn('Left', ({ received, zusPaid, pitPaid, expenses }) =>
+    roundToCents(received - zusPaid - pitPaid - expenses.total),
   ),
 ];
 
@@ -51,6 +53,7 @@ const SERIES: readonly SeriesColor[] = [
   SeriesColor.Received,
   SeriesColor.Zus,
   SeriesColor.Pit,
+  SeriesColor.Expenses,
 ];
 
 export function writeSummarySheet(book: Book, records: readonly MonthRecord[]): void {
@@ -71,7 +74,7 @@ export function writeSummarySheet(book: Book, records: readonly MonthRecord[]): 
       sheet
         .newChart()
         .asColumnChart()
-        .setTitle('Received vs ZUS vs PIT per month')
+        .setTitle('Received vs ZUS vs PIT vs Expenses per month')
         .setColors([
           ...SERIES,
         ])

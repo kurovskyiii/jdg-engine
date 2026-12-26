@@ -6,12 +6,14 @@ import type { IndexRow } from '../checks/index-row.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
 import { writeAnnualReport } from '../checks/write-annual-report.ts';
 import { writeMonthlyReport } from '../checks/write-monthly-report.ts';
+import { Section } from '../documents/document-rule.ts';
 import { writeAnnualSheet } from '../integrations/annual-sheet.ts';
 import { checkedAt, today } from '../integrations/clock.ts';
-import { listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
+import { folderUrl, listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatAdjustments, formatIndex } from '../integrations/format-index.ts';
 import { readAdjustments, readIndexRows } from '../integrations/index-sheet.ts';
 import { markTrashed, withFigures } from '../integrations/maintain-archive.ts';
+import type { MonthRow } from '../integrations/monthly-sheet.ts';
 import { writeMonthlySheet } from '../integrations/monthly-sheet.ts';
 import { readFileStates } from '../integrations/read-file-states.ts';
 import { sendReport, sheetLink } from '../integrations/send-report.ts';
@@ -44,6 +46,18 @@ function monthRecordsUpTo(
   });
 }
 
+const withExpensesFolder = (settings: Settings, records: readonly MonthRecord[]): MonthRow[] =>
+  records.map((record) => {
+    const { total, issues } = record.expenses;
+    const hasExpenses = total > 0 || issues.length > 0;
+    return {
+      ...record,
+      expensesFolder: hasExpenses
+        ? folderUrl(settings, `Periods/${record.month.replace('-', '/')}/${Section.Expenses}`)
+        : undefined,
+    };
+  });
+
 const unsortedCount = (settings: Settings): number =>
   listFiles(
     openFolder(settings, {
@@ -63,7 +77,7 @@ export function refreshMonthlySheet(book: Book, settings: Settings): void {
   writeMonthlySheet(book, {
     checkedAt: checkedAt(settings),
     integrity: undefined,
-    records,
+    records: withExpensesFolder(settings, records),
     unsorted: unsortedCount(settings),
   });
   writeSummarySheet(book, records);
@@ -87,7 +101,7 @@ export function runMonthlyCheck(settings: Settings): void {
   writeMonthlySheet(book, {
     checkedAt: checkedAt(settings),
     integrity,
-    records,
+    records: withExpensesFolder(settings, records),
     unsorted,
   });
   writeSummarySheet(book, records);

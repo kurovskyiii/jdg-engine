@@ -91,6 +91,19 @@ function judgeDiff({ diffPct }: MonthFigures, { client }: Judgement): Verdict {
   ];
 }
 
+function judgeExpenses({ expenses: { issues, total } }: MonthFigures): Verdict {
+  if (issues.length > 0) {
+    return [
+      Status.Bad,
+      issues.join('; '),
+    ];
+  }
+  return [
+    total ? Status.Ok : Status.NotApplicable,
+    undefined,
+  ];
+}
+
 function judgeZus({ dra, zusPaid, offset, isHoliday, period }: MonthFigures): Verdict {
   if (!zusPaid) {
     return [
@@ -170,6 +183,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
   const received = untilDue(judgeReceived(figures), due, today);
   const act = untilDue(judgeAct(figures), dueDateOf(nextMonth(figures.month)), today);
   const diff = judgeDiff(figures, judgement);
+  const expenses = judgeExpenses(figures);
   const [draVerdict, uppVerdict] = judgeDeclaration(figures);
   const dra = untilDue(draVerdict, due, today);
   const upp = untilDue(uppVerdict, due, today);
@@ -186,6 +200,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
           `bank fee ${money(figures.fee)} (Adjustments)`,
         ]
       : []),
+    ...problemOf(expenses),
     ...problemOf(dra),
     ...problemOf(upp),
     ...problemOf(zus),
@@ -202,6 +217,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     invoice,
     received,
     diff,
+    expenses,
     dra,
     upp,
     zus,
@@ -212,6 +228,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     act: act[0],
     diff: diff[0],
     dra: dra[0],
+    expenses: expenses[0],
     health: health[0],
     invoice: invoice[0],
     offset: figures.offset ? Status.Info : Status.NotApplicable,

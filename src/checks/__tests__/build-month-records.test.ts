@@ -397,4 +397,58 @@ describe('buildMonthRecords', () => {
     expect(links.dra).toBe('https://drive.google.com/file/d/dra-pdf/view');
     expect(monthOf([], '2026-03').links).toEqual({});
   });
+
+  it('fails a month with an expense that lacks a document', () => {
+    const expense = rowOf({
+      amount: -50,
+      date: '2026-02-05',
+      docType: 'Payment',
+      folder: 'Periods/2026/02/Expenses',
+      party: 'Shop',
+    });
+
+    const record = monthOf(
+      [
+        ...FEBRUARY,
+        expense,
+      ],
+      '2026-02',
+    );
+
+    expect(record.statuses.expenses).toBe(Status.Bad);
+    expect(record.statuses.status).toBe(Status.Bad);
+    expect(record.issues).toEqual([
+      'no invoice for the expense Shop 50.00 (2026-02-05)',
+    ]);
+    expect(monthOf(FEBRUARY, '2026-02').statuses.expenses).toBe(Status.NotApplicable);
+  });
+
+  it('finds an expense with both documents OK', () => {
+    const fields = {
+      date: '2026-02-05',
+      folder: 'Periods/2026/02/Expenses',
+      party: 'Shop',
+    };
+
+    const record = monthOf(
+      [
+        ...FEBRUARY,
+        rowOf({
+          ...fields,
+          amount: -50,
+          docType: 'Payment',
+        }),
+        rowOf({
+          ...fields,
+          amount: 50,
+          docType: 'Invoice',
+        }),
+      ],
+      '2026-02',
+    );
+
+    expect(record.expenses.total).toBe(50);
+    expect(record.statuses.expenses).toBe(Status.Ok);
+    expect(record.statuses.status).toBe(Status.Ok);
+  });
 });
