@@ -5,6 +5,7 @@ export const yearRecordOf = (year: string, issues: readonly string[]): YearRecor
   issues,
   keepUntil: `${Number(year) + 6}-12-31`,
   months: '12/12',
+  pending: [],
   statuses: {
     health: Status.Ok,
     kpir: Status.Ok,

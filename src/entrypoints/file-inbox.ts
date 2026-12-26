@@ -15,7 +15,7 @@ import { planBatch } from '../planning/plan-batch.ts';
 import { FolderPath } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 import { extensionOf } from '../text/extension-of.ts';
-import { refreshMonthlySheet } from './run-checks.ts';
+import { refreshChecklist } from './run-checks.ts';
 
 type File = GoogleAppsScript.Drive.File;
 
@@ -118,5 +118,5 @@ export function fileInbox(settings: Settings): void {
     }
   }
   formatIndex(book);
-  refreshMonthlySheet(book, settings);
+  refreshChecklist(book, settings);
 }

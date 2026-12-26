@@ -38,7 +38,7 @@ export function writeMonthlyReport({
   if (integrity.length > 0) {
     lines.push('', 'Integrity:', ...bulleted(integrity));
   }
-  lines.push('', `Monthly sheet: ${link}`);
+  lines.push('', `Checklist: ${link}`);
   const count = (isOk ? 0 : issues.length) + (unsorted ? 1 : 0) + integrity.length;
   return {
     body: lines.join('\n'),

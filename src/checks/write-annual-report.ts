@@ -17,7 +17,7 @@ export function writeAnnualReport(years: readonly YearRecord[], link: string): R
       'Issues:',
       ...bulleted(issues),
       '',
-      `Annual sheet: ${link}`,
+      `Checklist: ${link}`,
     ].join('\n'),
     subject: `❌ JDG - Annual / ${names} · ${pluralize(issues.length, 'issue')}`,
   };

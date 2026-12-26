@@ -12,12 +12,13 @@ and checks them every month and every year.
 - **Monthly check** (21st). Client invoice, signed act and payment, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
   income, and the integrity of every archived file.
-  Result in the `Monthly` and `Summary` sheets and by e-mail.
-- **Checklist.** The `Monthly` sheet is redrawn after every inbox run that filed something, the month under way
+  Result in the `Checklist` and `Summary` sheets and by e-mail.
+- **Checklist.** The `Checklist` sheet is redrawn after every inbox run that filed something, the month under way
   included: a value opens its file, ⏳ marks a document not due yet (the 20th; the act by the 20th of the next month). A missing act is shown but
   never fails a month, the e-mail or the year.
 - **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and, if set,
-  the client's tax certificate, each after its deadline. Result in the `Annual` sheet; e-mail only when something is overdue.
+  the client's tax certificate, each after its deadline. Result in the year rows of the
+  `Checklist` sheet; e-mail only when something is overdue.
 
 Known differences (a bank fee, a ZUS offset) go into the `Adjustments` sheet: `period`, `party`, `type`, `amount`, `comment`.
 
@@ -62,8 +63,8 @@ public ones are repository variables and the private ones are the `JDG_ENV` secr
 |---|---|---|
 | `setup` | once, by hand | folders, sheets, triggers, and the permissions Google asks for |
 | `processInbox` | every 15 minutes | files the inbox |
-| `monthlyCheck` | 21st, 9:00 | Monthly and Summary sheets, integrity, e-mail |
-| `annualCheck` | 22nd, 9:00 | Annual sheet, e-mail if overdue |
+| `monthlyCheck` | 21st, 9:00 | Checklist and Summary sheets, integrity, e-mail |
+| `annualCheck` | 22nd, 9:00 | e-mail if a year-end document is overdue |
 | `syncTriggers` | every hour | rebuilds the triggers when they differ from the schedule in the code |
 | `forgetTrashed` | by hand | stops reporting files you deleted on purpose |
 

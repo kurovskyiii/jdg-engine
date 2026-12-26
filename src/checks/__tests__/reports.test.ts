@@ -86,7 +86,7 @@ describe('writeMonthlyReport', () => {
 
     expect(report.subject).toBe('✅ JDG - Monthly / 2026-02');
     expect(report.body).toBe(
-      'Status: ✅\nPeriod: 2026-02\nUnsorted files: 0\nIntegrity problems: -\n\nMonthly sheet: L',
+      'Status: ✅\nPeriod: 2026-02\nUnsorted files: 0\nIntegrity problems: -\n\nChecklist: L',
     );
   });
 

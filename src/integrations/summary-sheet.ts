@@ -31,7 +31,7 @@ const amountColumn = (
   width: AMOUNT_WIDTH,
 });
 
-// Why: the amounts keep the order they have in the Monthly sheet.
+// Why: the amounts keep the order they have in the Checklist sheet.
 const COLUMNS: readonly Column<MonthRecord>[] = [
   {
     align: Align.Left,

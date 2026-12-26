@@ -71,6 +71,18 @@ describe('buildYearRecords', () => {
     expect(year?.issues).toEqual([]);
   });
 
+  it('names the documents still to come until each is filed', () => {
+    const early = year2026(
+      DOCUMENTS.filter(({ docType }) => docType !== 'PIT-36'),
+      '2027-01-22',
+    );
+
+    expect(early?.pending).toEqual([
+      'PIT-36 from 2027-05-01',
+    ]);
+    expect(year2026(DOCUMENTS, '2027-06-01')?.pending).toEqual([]);
+  });
+
   it('reports each document only after its deadline', () => {
     const without = (docType: string): IndexRow[] =>
       DOCUMENTS.filter((row) => row.docType !== docType);
@@ -95,7 +107,7 @@ describe('buildYearRecords', () => {
 
   it('counts the months that are not OK', () => {
     expect(year2026(DOCUMENTS, '2027-06-01', monthsWith(Status.Warn))?.issues).toEqual([
-      '2026: months OK 0/12 (see Monthly)',
+      '2026: months OK 0/12 (see Checklist)',
     ]);
     expect(year2026(DOCUMENTS, '2027-06-01', monthsWith(Status.Warn))?.statuses.months).toBe(
       Status.Warn,

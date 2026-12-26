@@ -29,12 +29,12 @@ export function processInbox(): void {
   }
 }
 
-/** On the 21st: the Monthly and Summary sheets, the integrity of every file, an e-mail. */
+/** On the 21st: the Checklist and Summary sheets, the integrity of every file, an e-mail. */
 export function monthlyCheck(): void {
   runMonthlyCheck(settings());
 }
 
-/** On the 22nd: the Annual sheet, and an e-mail when a year-end document is overdue. */
+/** On the 22nd: an e-mail when a year-end document is overdue. */
 export function annualCheck(): void {
   runAnnualCheck(settings());
 }

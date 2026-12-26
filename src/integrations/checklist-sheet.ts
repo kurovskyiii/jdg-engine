@@ -1,4 +1,5 @@
 import { yearOf } from '../calendar/month.ts';
+import type { YearRecord } from '../checks/build-year-records.ts';
 import type { DocumentKey, MonthRecord } from '../checks/month-record.ts';
 import { Status } from '../checks/status.ts';
 import { SheetName } from '../settings/archive-layout.ts';
@@ -241,65 +242,94 @@ const TOTALS: Readonly<Record<string, (record: MonthRecord) => number>> = {
   Received: ({ received }) => received,
   'ZUS paid': ({ zusPaid }) => zusPaid,
 };
-const TOTAL_COLUMNS = COLUMNS.slice(0, COLUMNS.findLastIndex(({ label }) => label in TOTALS) + 1);
 
-const totalsOf = (records: readonly MonthRecord[]): (number | string)[] =>
-  TOTAL_COLUMNS.slice(1).map(({ label }) => {
+const YEAR_LABELS: Readonly<Partial<Record<Status, string>>> = {
+  ...STATUS_LABELS,
+  [Status.NotApplicable]: 'in progress',
+  [Status.Ok]: '✓ closed',
+};
+
+const notesOf = ({ issues, pending, keepUntil, year }: YearRecord): string =>
+  [
+    ...issues.map((issue) => issue.replace(`${year}: `, '')),
+    ...(pending.length > 0
+      ? [
+          `still to come: ${pending.join(', ')}`,
+        ]
+      : []),
+    `keep until ${keepUntil}`,
+  ].join('; ');
+
+function yearCells(record: YearRecord, months: readonly MonthRecord[]): (number | string)[] {
+  return COLUMNS.map(({ label }, index) => {
+    if (index === 0) {
+      return record.year;
+    }
+    if (label === 'Status') {
+      return YEAR_LABELS[record.statuses.status] ?? '';
+    }
+    if (label === 'Notes') {
+      return notesOf(record);
+    }
     const amountOf = TOTALS[label];
-    return amountOf ? roundToCents(records.reduce((sum, record) => sum + amountOf(record), 0)) : '';
+    return amountOf ? roundToCents(months.reduce((sum, month) => sum + amountOf(month), 0)) : '';
   });
+}
 
-// Why: totals per year stand below the months; the next free row after them is returned.
-function writeYearTotals(sheet: Sheet, row: number, records: readonly MonthRecord[]): number {
-  const years = [
-    ...new Set(records.map(({ month }) => yearOf(month))),
-  ].sort();
+// Why: a year stands below the months with its totals and tells whether it may be closed, which also
+// takes its year-end documents; the next free row after the years is returned.
+function writeYears(sheet: Sheet, row: number, { records, years }: Checklist): number {
+  const statusColumn = COLUMNS.findIndex(({ label }) => label === 'Status') + 1;
   writeHeader(
     sheet,
     row,
-    TOTAL_COLUMNS.map(({ label }, index) => {
+    COLUMNS.map(({ label }, index) => {
       if (index === 0) {
         return 'Year';
       }
-      return label in TOTALS ? label : '';
+      return label in TOTALS || label === 'Status' || label === 'Notes' ? label : '';
     }),
   );
-  years.forEach((year, index) => {
+  years.forEach((record, index) => {
     const at = row + 1 + index;
     sheet
-      .getRange(at, 1, 1, TOTAL_COLUMNS.length)
+      .getRange(at, 1, 1, COLUMNS.length)
       .setValues([
-        [
-          year,
-          ...totalsOf(records.filter(({ month }) => yearOf(month) === year)),
-        ],
+        yearCells(
+          record,
+          records.filter(({ month }) => yearOf(month) === record.year),
+        ),
       ])
       .setBackground(Color.Total);
     sheet.getRange(at, 1).setNumberFormat(TEXT_FORMAT).setFontWeight('bold');
-    sheet.getRange(at, 2, 1, TOTAL_COLUMNS.length - 1).setNumberFormat(MONEY);
+    sheet.getRange(at, 2, 1, statusColumn - 2).setNumberFormat(MONEY);
+    sheet
+      .getRange(at, statusColumn)
+      .setBackground(STATUS_COLORS[record.statuses.status])
+      .setFontWeight('bold')
+      .setHorizontalAlignment(Align.Center);
   });
   return row + years.length + GAP;
 }
 
-export interface MonthlySheet {
+export interface Checklist {
   readonly checkedAt: string;
   readonly integrity: readonly string[] | undefined;
   readonly records: readonly MonthRow[];
   readonly unsorted: number;
+  readonly years: readonly YearRecord[];
 }
 
-export function writeMonthlySheet(
-  book: Book,
-  { records, unsorted, integrity, checkedAt }: MonthlySheet,
-): void {
+export function writeChecklistSheet(book: Book, checklist: Checklist): void {
+  const { records, unsorted, integrity, checkedAt } = checklist;
   const integrityNote =
     integrity === undefined
       ? 'integrity checked on the 21st'
       : `integrity problems: ${integrity.length}`;
   const sheet = clearSheet(book, {
-    name: SheetName.Monthly,
+    name: SheetName.Checklist,
     subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   ${integrityNote}   ·   ${LEGEND}`,
-    title: 'JDG · Monthly check',
+    title: 'JDG · Checklist',
   });
   const table = {
     columns: COLUMNS,
@@ -307,7 +337,7 @@ export function writeMonthlySheet(
     rows: records,
   };
   writeTable(sheet, table);
-  const after = writeYearTotals(sheet, HEADER_ROW + records.length + GAP, records);
+  const after = writeYears(sheet, HEADER_ROW + records.length + GAP, checklist);
   if (integrity && integrity.length > 0) {
     sheet
       .getRange(after, 1)

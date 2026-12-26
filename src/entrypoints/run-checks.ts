@@ -1,5 +1,6 @@
 import { monthOf, monthRange, previousMonth } from '../calendar/month.ts';
 import { buildMonthRecords } from '../checks/build-month-records.ts';
+import type { YearRecord } from '../checks/build-year-records.ts';
 import { buildYearRecords } from '../checks/build-year-records.ts';
 import { findIntegrityProblems, selectTracked } from '../checks/find-integrity-problems.ts';
 import type { IndexRow } from '../checks/index-row.ts';
@@ -7,14 +8,13 @@ import type { MonthRecord } from '../checks/month-record.ts';
 import { writeAnnualReport } from '../checks/write-annual-report.ts';
 import { writeMonthlyReport } from '../checks/write-monthly-report.ts';
 import { Section } from '../documents/document-rule.ts';
-import { writeAnnualSheet } from '../integrations/annual-sheet.ts';
+import type { MonthRow } from '../integrations/checklist-sheet.ts';
+import { writeChecklistSheet } from '../integrations/checklist-sheet.ts';
 import { checkedAt, today } from '../integrations/clock.ts';
 import { folderUrl, listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatAdjustments, formatIndex } from '../integrations/format-index.ts';
 import { readAdjustments, readIndexRows } from '../integrations/index-sheet.ts';
 import { markTrashed, withFigures } from '../integrations/maintain-archive.ts';
-import type { MonthRow } from '../integrations/monthly-sheet.ts';
-import { writeMonthlySheet } from '../integrations/monthly-sheet.ts';
 import { readFileStates } from '../integrations/read-file-states.ts';
 import { sendReport, sheetLink } from '../integrations/send-report.ts';
 import { writeSummarySheet } from '../integrations/summary-sheet.ts';
@@ -65,81 +65,96 @@ const unsortedCount = (settings: Settings): number =>
     }),
   ).length;
 
-// Why: the Monthly sheet is a checklist, so it shows the month under way too and is redrawn whenever
-// the inbox files something; the integrity of every file is still checked only on the 21st.
-export function refreshMonthlySheet(book: Book, settings: Settings): void {
-  const filed = filedOf(withFigures(book, readIndexRows(book, settings)));
+const yearRecordsOf = (
+  settings: Settings,
+  filed: readonly IndexRow[],
+  monthRecords: readonly MonthRecord[],
+): YearRecord[] =>
+  buildYearRecords({
+    monthRecords,
+    rows: filed,
+    settings,
+    today: today(settings),
+  });
+
+interface ChecklistInput {
+  readonly filed: readonly IndexRow[];
+  readonly integrity: readonly string[] | undefined;
+}
+
+function drawSheets(
+  book: Book,
+  settings: Settings,
+  { filed, integrity }: ChecklistInput,
+): MonthRecord[] {
   const records = monthRecordsUpTo(settings, {
     book,
     filed,
     lastMonth: monthOf(today(settings)),
   });
-  writeMonthlySheet(book, {
+  writeChecklistSheet(book, {
     checkedAt: checkedAt(settings),
-    integrity: undefined,
+    integrity,
     records: withExpensesFolder(settings, records),
     unsorted: unsortedCount(settings),
+    years: yearRecordsOf(settings, filed, records),
   });
   writeSummarySheet(book, records);
+  return records;
+}
+
+// Why: the Checklist shows the month under way too and is redrawn whenever the inbox files
+// something; the integrity of every file is still checked only on the 21st.
+export function refreshChecklist(book: Book, settings: Settings): void {
+  drawSheets(book, settings, {
+    filed: filedOf(withFigures(book, readIndexRows(book, settings))),
+    integrity: undefined,
+  });
 }
 
 // Why: on the 21st every month up to the last one is checked, and every archived file for integrity.
 export function runMonthlyCheck(settings: Settings): void {
   const book = openIndexBook(settings);
   const rows = withFigures(book, readIndexRows(book, settings));
-  const records = monthRecordsUpTo(settings, {
-    book,
-    filed: filedOf(rows),
-    lastMonth: monthOf(today(settings)),
-  });
   const tracked = selectTracked(rows);
   const integrity = findIntegrityProblems(
     tracked,
     readFileStates(tracked.map(({ fileId }) => fileId)),
   );
-  const unsorted = unsortedCount(settings);
-  writeMonthlySheet(book, {
-    checkedAt: checkedAt(settings),
+  const records = drawSheets(book, settings, {
+    filed: filedOf(rows),
     integrity,
-    records: withExpensesFolder(settings, records),
-    unsorted,
   });
-  writeSummarySheet(book, records);
   formatIndex(book);
   formatAdjustments(book);
   if (settings.emailReports) {
     sendReport(
       writeMonthlyReport({
         integrity,
-        link: sheetLink(book, SheetName.Monthly),
+        link: sheetLink(book, SheetName.Checklist),
         month: previousMonth(today(settings)),
         records,
-        unsorted,
+        unsorted: unsortedCount(settings),
       }),
     );
   }
 }
 
-// Why: on the 22nd the year-end documents of every year are checked; a mail goes out only when one
-// is overdue.
+// Why: on the 22nd the year-end documents of every year are checked for an e-mail, which goes out
+// only when one is overdue; the Checklist was drawn with the same years the day before.
 export function runAnnualCheck(settings: Settings): void {
   const book = openIndexBook(settings);
   const filed = filedOf(withFigures(book, readIndexRows(book, settings)));
-  const years = buildYearRecords({
-    monthRecords: monthRecordsUpTo(settings, {
+  const years = yearRecordsOf(
+    settings,
+    filed,
+    monthRecordsUpTo(settings, {
       book,
       filed,
       lastMonth: previousMonth(today(settings)),
     }),
-    rows: filed,
-    settings,
-    today: today(settings),
-  });
-  writeAnnualSheet(book, {
-    checkedAt: checkedAt(settings),
-    years,
-  });
-  const report = writeAnnualReport(years, sheetLink(book, SheetName.Annual));
+  );
+  const report = writeAnnualReport(years, sheetLink(book, SheetName.Checklist));
   if (settings.emailReports && report) {
     sendReport(report);
   }

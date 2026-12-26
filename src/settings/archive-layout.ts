@@ -1,9 +1,8 @@
 export enum SheetName {
   Index = 'Index',
   Log = 'Log',
-  Monthly = 'Monthly',
+  Checklist = 'Checklist',
   Summary = 'Summary',
-  Annual = 'Annual',
   Adjustments = 'Adjustments',
 }
 

@@ -41,9 +41,8 @@ describe('the engine from an empty Drive', () => {
     ).toEqual([
       'Index',
       'Log',
-      'Monthly',
+      'Checklist',
       'Summary',
-      'Annual',
       'Adjustments',
     ]);
     expect(fake.triggers).toEqual([
@@ -110,23 +109,22 @@ describe('the engine from an empty Drive', () => {
     expect(fake.sheet('Index')).toHaveLength(8);
   });
 
-  it('monthlyCheck writes the Monthly sheet and mails the result', () => {
+  it('monthlyCheck writes the Checklist sheet and mails the result', () => {
     fake.run('monthlyCheck');
 
-    expect(fake.sheet('Monthly')?.[0]?.[0]).toBe('JDG · Monthly check');
+    expect(fake.sheet('Checklist')?.[0]?.[0]).toBe('JDG · Checklist');
     expect(fake.mails.at(-1)?.subject).toMatch(/^❌ JDG - Monthly \/ 2026-01 · \d+ issues?$/);
   });
 
-  it('annualCheck writes the Annual sheet and mails nothing when nothing is due', () => {
+  it('annualCheck mails nothing when nothing is due', () => {
     const mails = fake.mails.length;
 
     fake.run('annualCheck');
 
-    expect(fake.sheet('Annual')?.[0]?.[0]).toBe('JDG · Annual check');
     expect(fake.mails).toHaveLength(mails);
   });
 
-  it('processInbox shows an expense in the Monthly and Summary sheets', () => {
+  it('processInbox shows an expense in the Checklist and Summary sheets', () => {
     dropIntoInbox(fake, [
       {
         ext: 'pdf',
@@ -139,9 +137,14 @@ describe('the engine from an empty Drive', () => {
 
     fake.run('processInbox');
 
-    const [, , , header = [], ...rows] = fake.sheet('Monthly') ?? [];
+    const [, , , header = [], ...rows] = fake.sheet('Checklist') ?? [];
     const cells = rows.map((row) => String(row[header.indexOf('Expenses')]));
     expect(cells.find((cell) => cell.includes('HYPERLINK'))).toMatch(/drive\/folder\d+", "✗"\)$/);
+    const year = rows.find(([label]) => label === '2026') ?? [];
+    expect(year[header.indexOf('Status')]).toBe('in progress');
+    expect(year[header.indexOf('Notes')]).toMatch(
+      /^still to come: KPiR from 2027-01-21, .*; keep until 2032-12-31$/,
+    );
     expect(fake.sheet('Summary')?.[2]).toEqual([
       'Month',
       'Received',
@@ -158,6 +161,8 @@ describe('the engine from an empty Drive', () => {
       'ZUS paid',
       'Offset',
       'PIT paid',
+      'Status',
+      'Notes',
     ]) {
       expect(years.indexOf(label)).toBe(header.indexOf(label));
     }

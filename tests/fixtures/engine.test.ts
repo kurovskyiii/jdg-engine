@@ -67,16 +67,12 @@ describe('the engine on the real Index', () => {
     annualOverdue: () => {
       const fake = withBook('2027-05-22T09:00:00+02:00');
       fake.run('annualCheck');
-      return snapshotOf(fake, [
-        'Annual',
-      ]);
+      return snapshotOf(fake, []);
     },
     annualToday: () => {
       const fake = withBook('2026-12-22T09:00:00+01:00');
       fake.run('annualCheck');
-      return snapshotOf(fake, [
-        'Annual',
-      ]);
+      return snapshotOf(fake, []);
     },
     forgetTrashed: () => {
       const fake = withBook('2026-12-07T14:00:00+01:00', [
@@ -159,7 +155,7 @@ describe('the engine on the real Index', () => {
       const fake = withBook('2027-01-21T09:00:00+01:00');
       fake.run('monthlyCheck');
       return snapshotOf(fake, [
-        'Monthly',
+        'Checklist',
         'Summary',
       ]);
     },
@@ -167,7 +163,7 @@ describe('the engine on the real Index', () => {
       const fake = withBook('2026-12-07T14:00:00+01:00');
       fake.run('monthlyCheck');
       return snapshotOf(fake, [
-        'Monthly',
+        'Checklist',
         'Summary',
         'Index',
       ]);

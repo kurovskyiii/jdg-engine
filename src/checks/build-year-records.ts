@@ -59,6 +59,7 @@ export interface YearRecord {
   readonly issues: readonly string[];
   readonly keepUntil: string;
   readonly months: string;
+  readonly pending: readonly string[];
   readonly statuses: YearStatuses;
   readonly year: string;
 }
@@ -74,6 +75,7 @@ interface Year {
   readonly checkIsDue: (monthDay: string) => boolean;
   readonly documents: readonly IndexRow[];
   readonly issues: string[];
+  readonly pending: string[];
   readonly year: string;
 }
 
@@ -108,7 +110,7 @@ function judgeMonths(
   }
   const status =
     statuses.includes(Status.Bad) || statuses.includes(undefined) ? Status.Bad : Status.Warn;
-  year.issues.push(`${year.year}: months OK ${counted} (see Monthly)`);
+  year.issues.push(`${year.year}: months OK ${counted} (see Checklist)`);
   return [
     status,
     counted,
@@ -132,6 +134,7 @@ function judgeDocument(year: Year, { test, due, missing, label }: YearEndDocumen
     return Status.Ok;
   }
   if (!year.checkIsDue(due)) {
+    year.pending.push(`${label} from ${Number(year.year) + 1}-${due}`);
     return Status.NotApplicable;
   }
   year.issues.push(`${year.year}: no ${label}`);
@@ -167,6 +170,7 @@ export function buildYearRecords(input: YearRecordsInput): YearRecord[] {
       checkIsDue: (monthDay) => input.today >= `${Number(name) + 1}-${monthDay}`,
       documents,
       issues: [],
+      pending: [],
       year: name,
     };
     const [months, counted] = judgeMonths(year, input);
@@ -189,6 +193,7 @@ export function buildYearRecords(input: YearRecordsInput): YearRecord[] {
       issues: year.issues,
       keepUntil: `${Number(name) + KEPT_YEARS}-12-31`,
       months: counted,
+      pending: year.pending,
       statuses,
       year: name,
     };
