@@ -142,7 +142,14 @@ describe('the engine from an empty Drive', () => {
     const [, , , header = [], ...rows] = fake.sheet('Monthly') ?? [];
     const cells = rows.map((row) => String(row[header.indexOf('Expenses')]));
     expect(cells.find((cell) => cell.includes('HYPERLINK'))).toMatch(/drive\/folder\d+", "✗"\)$/);
-    expect(fake.sheet('Summary')?.[2]).toContain('Expenses');
+    expect(fake.sheet('Summary')?.[2]).toEqual([
+      'Month',
+      'Received',
+      'Expenses',
+      'ZUS',
+      'PIT',
+      'Left',
+    ]);
     const years = rows.find(([label]) => label === 'Year') ?? [];
     for (const label of [
       'Invoice',

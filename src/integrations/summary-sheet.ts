@@ -16,9 +16,9 @@ const CHART_HEIGHT = 380;
 
 enum SeriesColor {
   Received = '#6aa84f',
+  Expenses = '#8e7cc3',
   Zus = '#e69138',
   Pit = '#3c78d8',
-  Expenses = '#8e7cc3',
 }
 
 const amountColumn = (
@@ -31,6 +31,7 @@ const amountColumn = (
   width: AMOUNT_WIDTH,
 });
 
+// Why: the amounts keep the order they have in the Monthly sheet.
 const COLUMNS: readonly Column<MonthRecord>[] = [
   {
     align: Align.Left,
@@ -41,19 +42,19 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
     width: MONTH_WIDTH,
   },
   amountColumn('Received', ({ received }) => received),
+  amountColumn('Expenses', ({ expenses }) => expenses.total),
   amountColumn('ZUS', ({ zusPaid }) => zusPaid),
   amountColumn('PIT', ({ pitPaid }) => pitPaid),
-  amountColumn('Expenses', ({ expenses }) => expenses.total),
-  amountColumn('Left', ({ received, zusPaid, pitPaid, expenses }) =>
-    roundToCents(received - zusPaid - pitPaid - expenses.total),
+  amountColumn('Left', ({ received, expenses, zusPaid, pitPaid }) =>
+    roundToCents(received - expenses.total - zusPaid - pitPaid),
   ),
 ];
 
 const SERIES: readonly SeriesColor[] = [
   SeriesColor.Received,
+  SeriesColor.Expenses,
   SeriesColor.Zus,
   SeriesColor.Pit,
-  SeriesColor.Expenses,
 ];
 
 export function writeSummarySheet(book: Book, records: readonly MonthRecord[]): void {
@@ -74,7 +75,7 @@ export function writeSummarySheet(book: Book, records: readonly MonthRecord[]): 
       sheet
         .newChart()
         .asColumnChart()
-        .setTitle('Received vs ZUS vs PIT vs Expenses per month')
+        .setTitle('Received vs Expenses vs ZUS vs PIT per month')
         .setColors([
           ...SERIES,
         ])
