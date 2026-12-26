@@ -2,6 +2,7 @@ import { yearOf } from '../calendar/month.ts';
 import type { DocumentKey, MonthRecord } from '../checks/month-record.ts';
 import { Status } from '../checks/status.ts';
 import { SheetName } from '../settings/archive-layout.ts';
+import { roundToCents } from '../text/parse-money.ts';
 import { firstDayOf } from './month-date.ts';
 import type { Column } from './sheet-table.ts';
 import {
@@ -230,78 +231,54 @@ const COLUMNS: readonly Column<MonthRow>[] = [
   },
 ];
 
-interface YearTotal {
-  expenses: number;
-  invoiced: number;
-  pit: number;
-  received: number;
-  zus: number;
-}
+// Why: each total stands under the column it adds up, so it shares the order and the width of the
+// months above.
+const TOTALS: Readonly<Record<string, (record: MonthRecord) => number>> = {
+  Expenses: ({ expenses }) => expenses.total,
+  Invoice: ({ invoiced }) => invoiced,
+  Offset: ({ offset }) => offset,
+  'PIT paid': ({ pitPaid }) => pitPaid,
+  Received: ({ received }) => received,
+  'ZUS paid': ({ zusPaid }) => zusPaid,
+};
+const TOTAL_COLUMNS = COLUMNS.slice(0, COLUMNS.findLastIndex(({ label }) => label in TOTALS) + 1);
 
-function totalsByYear(records: readonly MonthRecord[]): Map<string, YearTotal> {
-  const years = new Map<string, YearTotal>();
-  for (const record of records) {
-    const year = yearOf(record.month);
-    const total = years.get(year) ?? {
-      expenses: 0,
-      invoiced: 0,
-      pit: 0,
-      received: 0,
-      zus: 0,
-    };
-    total.invoiced += record.invoiced;
-    total.received += record.received;
-    total.zus += record.zusPaid + record.offset;
-    total.pit += record.pitPaid;
-    total.expenses += record.expenses.total;
-    years.set(year, total);
-  }
-  return years;
-}
-
-const TOTAL_LABELS = [
-  'Year',
-  'Invoiced',
-  'Received',
-  'ZUS',
-  'PIT',
-  'Expenses',
-];
+const totalsOf = (records: readonly MonthRecord[]): (number | string)[] =>
+  TOTAL_COLUMNS.slice(1).map(({ label }) => {
+    const amountOf = TOTALS[label];
+    return amountOf ? roundToCents(records.reduce((sum, record) => sum + amountOf(record), 0)) : '';
+  });
 
 // Why: totals per year stand below the months; the next free row after them is returned.
 function writeYearTotals(sheet: Sheet, row: number, records: readonly MonthRecord[]): number {
-  const years = totalsByYear(records);
-  writeHeader(sheet, row, TOTAL_LABELS);
-  [
-    ...years.keys(),
-  ]
-    .sort()
-    .forEach((year, index) => {
-      const total = years.get(year) ?? {
-        expenses: 0,
-        invoiced: 0,
-        pit: 0,
-        received: 0,
-        zus: 0,
-      };
-      const at = row + 1 + index;
-      sheet
-        .getRange(at, 1, 1, TOTAL_LABELS.length)
-        .setValues([
-          [
-            year,
-            total.invoiced,
-            total.received,
-            total.zus,
-            total.pit,
-            total.expenses,
-          ],
-        ])
-        .setBackground(Color.Total);
-      sheet.getRange(at, 1).setNumberFormat(TEXT_FORMAT).setFontWeight('bold');
-      sheet.getRange(at, 2, 1, TOTAL_LABELS.length - 1).setNumberFormat(MONEY);
-    });
-  return row + years.size + GAP;
+  const years = [
+    ...new Set(records.map(({ month }) => yearOf(month))),
+  ].sort();
+  writeHeader(
+    sheet,
+    row,
+    TOTAL_COLUMNS.map(({ label }, index) => {
+      if (index === 0) {
+        return 'Year';
+      }
+      return label in TOTALS ? label : '';
+    }),
+  );
+  years.forEach((year, index) => {
+    const at = row + 1 + index;
+    sheet
+      .getRange(at, 1, 1, TOTAL_COLUMNS.length)
+      .setValues([
+        [
+          year,
+          ...totalsOf(records.filter(({ month }) => yearOf(month) === year)),
+        ],
+      ])
+      .setBackground(Color.Total);
+    sheet.getRange(at, 1).setNumberFormat(TEXT_FORMAT).setFontWeight('bold');
+    sheet.getRange(at, 2, 1, TOTAL_COLUMNS.length - 1).setNumberFormat(MONEY);
+  });
+  return row + years.length + GAP;
 }
 
 export interface MonthlySheet {

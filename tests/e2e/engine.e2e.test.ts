@@ -143,6 +143,17 @@ describe('the engine from an empty Drive', () => {
     const cells = rows.map((row) => String(row[header.indexOf('Expenses')]));
     expect(cells.find((cell) => cell.includes('HYPERLINK'))).toMatch(/drive\/folder\d+", "✗"\)$/);
     expect(fake.sheet('Summary')?.[2]).toContain('Expenses');
+    const years = rows.find(([label]) => label === 'Year') ?? [];
+    for (const label of [
+      'Invoice',
+      'Received',
+      'Expenses',
+      'ZUS paid',
+      'Offset',
+      'PIT paid',
+    ]) {
+      expect(years.indexOf(label)).toBe(header.indexOf(label));
+    }
   });
 
   it('forgetTrashed marks a file moved to the trash as deleted', () => {
