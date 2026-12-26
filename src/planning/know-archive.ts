@@ -12,7 +12,8 @@ export function knowArchive(rows: readonly IndexRow[]): KnownArchive {
   const hashes = new Map<string, string>();
   const invoices: KnownInvoice[] = [];
   const paths = new Set<string>();
-  for (const row of rows) {
+  // Why: a file the owner deleted is gone, so its name is free and its bytes may be filed again.
+  for (const row of rows.filter(({ status }) => status !== EntryStatus.Deleted)) {
     const path = `${row.folder}/${row.fileName}`;
     paths.add(path);
     if (row.sha256) {

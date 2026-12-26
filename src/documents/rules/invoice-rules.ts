@@ -5,6 +5,7 @@ import type { DocumentRule } from '../document-rule.ts';
 import { Section } from '../document-rule.ts';
 import { findCounterparty } from './find-counterparty.ts';
 import { placeInPeriod } from './placement.ts';
+import { readSeller } from './read-seller.ts';
 
 const UNKNOWN = 'Unknown';
 const THIRD = 2;
@@ -33,6 +34,17 @@ const INVOICE_LAYOUTS: readonly InvoiceLayout[] = [
   },
 ];
 
+const INVOICE_NUMBERS: readonly RegExp[] = [
+  /(?:Faktura(?: VAT)?|Nr) (?:nr )?([A-Z]{0,4}[0-9]+\/[0-9]+\/20\d\d|[A-Z]{1,4}\/[0-9/]+)/i,
+  // Why: a shop numbers its invoices its own way, "FS-1234/26/AB1/12", but labels them "Faktura Nr".
+  /Faktura(?: VAT)? nr:? ((?=\S*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)+)(?= |$)/i,
+  // Why: Drive reads the heading of a KSeF printout after its number, so the KSeF number marks it.
+  /Nr:? ((?=\S*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)+) Nr KSeF/i,
+];
+
+const readNumber = (text: string): string | undefined =>
+  INVOICE_NUMBERS.map((pattern) => pattern.exec(text)?.[1]).find((number) => number !== undefined);
+
 function readInvoiceHeader(text: string): InvoiceHeader {
   const layout = INVOICE_LAYOUTS.find(({ match }) => match.test(text));
   if (layout) {
@@ -45,10 +57,7 @@ function readInvoiceHeader(text: string): InvoiceHeader {
       /Data wystawienia (?<d>\d\d)\.(?<m>\d\d)\.(?<y>20\d\d)/i,
       DatePattern.yearMonthDay,
     ]),
-    number:
-      /(?:Faktura(?: VAT)?|Nr) (?:nr )?([A-Z]{0,4}[0-9]+\/[0-9]+\/20\d\d|[A-Z]{1,4}\/[0-9/]+)/i.exec(
-        text,
-      )?.[1],
+    number: readNumber(text),
   };
 }
 
@@ -95,7 +104,7 @@ export const expenseInvoiceRule = ({ owner, vendors }: Settings): DocumentRule =
     'pdf',
   ],
   extract: ({ text }) => {
-    const party = findCounterparty(vendors, text) ?? UNKNOWN;
+    const party = findCounterparty(vendors, text) ?? readSeller(text, owner) ?? UNKNOWN;
     const { date, number } = readInvoiceHeader(text);
     return {
       amount: parseMoney(

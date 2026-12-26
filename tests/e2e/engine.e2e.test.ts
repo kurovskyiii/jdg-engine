@@ -96,6 +96,20 @@ describe('the engine from an empty Drive', () => {
     expect(fake.sheet('Index')).toHaveLength(8);
   });
 
+  it('processInbox files anew a file moved back to the inbox', () => {
+    const invoice = [
+      ...fake.drive.files.values(),
+    ].find(({ name }) => name.endsWith('_Acme_Invoice_1-01-2026.pdf'));
+    invoice?.moveTo(fake.drive.folderAt('JDG/_Inbox'));
+
+    fake.run('processInbox');
+
+    expect(fake.placedFiles()).toContain(
+      'JDG/Periods/2026/01/Income/2026-01-02_Acme_Invoice_1-01-2026.pdf',
+    );
+    expect(fake.sheet('Index')).toHaveLength(8);
+  });
+
   it('monthlyCheck writes the Monthly sheet and mails the result', () => {
     fake.run('monthlyCheck');
 

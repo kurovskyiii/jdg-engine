@@ -6,7 +6,8 @@ and checks them every month and every year.
 - **Files.** Drop a PDF, XML or zip into `JDG/_Inbox`. It is read (Drive OCR for PDFs), recognised, renamed
   `<date>_<party>_<type>[_<number>][_for-<period>][_<variant>]` and moved to the folder of the period it settles:
   `Periods/<year>/<month>/<Income|Expenses|ZUS|PIT>`, `Periods/<year>/Annual`, `Company/…` or `Contracts/<party>`.
-  Confirmations (UPP, UPO), XML twins and copies take the name of their declaration. Unrecognised files wait in `_Unsorted`; moved back to `_Inbox`, they are read again.
+  Confirmations (UPP, UPO), XML twins and copies take the name of their declaration. Unrecognised files wait in `_Unsorted`.
+  Any file moved back to `_Inbox`, from there or from its folder, is read and filed again.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
 - **Monthly check** (21st). Client invoice, signed act and payment, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the health-contribution base against last month's income, and the integrity of every archived file.

@@ -781,6 +781,56 @@ const INVOICES: readonly Case[] = [
     },
   ],
   [
+    'a KSeF printout from a vendor the settings do not name',
+    {
+      ext: 'pdf',
+      text: 'e-Faktura Nr FS-1234/26/AB1/12 Nr KSeF: 1111111111-20261222-AAAA-19 2026-12-22 Data wystawienia Sprzedawca: ŻÓŁTY SKLEP S.A. Adres: Długa 1 Nabywca: Jan Kowalski NIP: 1234567890 Razem do zapłaty: 204,99 PLN',
+    },
+    {
+      amount: 204.99,
+      date: '2026-12-22',
+      folder: 'Periods/2026/12/Expenses',
+      notes: [],
+      number: 'FS-1234/26/AB1/12',
+      party: 'ZOLTY-SKLEP',
+      rule: 'EXPENSE_INVOICE',
+    },
+  ],
+  [
+    'a KSeF printout whose heading Drive reads after the number',
+    {
+      ext: 'pdf',
+      text: 'Nr FS-1234/26/AB1/12 Nr KSeF: 1111111111-20261222-AAAA-19 2026-12-22 Data wystawienia Sprzedawca: Anna Nowak Usługi Adres: Długa 1 e-Faktura Nabywca: Jan Kowalski NIP: 1234567890',
+    },
+    {
+      number: 'FS-1234/26/AB1/12',
+      party: 'Anna-Nowak-Uslugi',
+    },
+  ],
+  [
+    'an invoice whose seller has no label before the address',
+    {
+      ext: 'pdf',
+      text: 'Faktura VAT Nabywca Jan Kowalski NIP: 1234567890 Sprzedawca Blue Door sp. z o.o. Długa 1 00-100 Warszawa 2026-12-22',
+    },
+    {
+      party: 'Blue-Door',
+    },
+  ],
+  [
+    'an invoice whose columns run together, so its seller cannot be told',
+    {
+      ext: 'pdf',
+      text: 'Faktura 2026-12-22 Sprzedawca Nabywca Blue Door Sp. z o.o. Jan Kowalski NIP: 1234567890',
+    },
+    {
+      notes: [
+        'vendor not recognised',
+      ],
+      party: 'Unknown',
+    },
+  ],
+  [
     'an invoice in the FlexiSpot layout',
     {
       ext: 'pdf',

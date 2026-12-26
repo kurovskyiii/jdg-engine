@@ -2,7 +2,12 @@ import { buildDocumentRules } from '../documents/build-document-rules.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
 import { openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatIndex } from '../integrations/format-index.ts';
-import { appendIndexRow, logAction, readIndexRows } from '../integrations/index-sheet.ts';
+import {
+  appendIndexRow,
+  dropIndexRows,
+  logAction,
+  readIndexRows,
+} from '../integrations/index-sheet.ts';
 import { renameArchived } from '../integrations/maintain-archive.ts';
 import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
 import { knowArchive } from '../planning/know-archive.ts';
@@ -80,6 +85,7 @@ export function fileInbox(settings: Settings): void {
   }
   const read = readInbox(files, settings);
   const book = openIndexBook(settings);
+  dropIndexRows(book, new Set(read.keys()));
   const planned = planBatch({
     documents: [
       ...read.values(),

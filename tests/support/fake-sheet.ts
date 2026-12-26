@@ -45,6 +45,11 @@ export class FakeSheet {
     return this;
   }
 
+  deleteRow(row: number): this {
+    this.grid.splice(row - 1, 1);
+    return this;
+  }
+
   getBandings(): {
     remove(): void;
   }[] {

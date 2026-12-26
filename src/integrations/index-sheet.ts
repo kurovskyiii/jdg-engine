@@ -141,6 +141,18 @@ export function renameIndexRows(book: Book, { folder, from, to }: Rename): void 
   });
 }
 
+// Why: a file moved back to the inbox is filed anew, so what the Index knew of it no longer holds;
+// rows go from the last up, since deleting one moves those below it.
+export function dropIndexRows(book: Book, fileIds: ReadonlySet<string>): void {
+  const sheet = sheetOf(book, SheetName.Index);
+  const values: Cell[][] = sheet.getDataRange().getValues();
+  for (let index = values.length - 1; index > 0; index -= 1) {
+    if (fileIds.has(textOf(values[index]?.[columnOf('fileId')]))) {
+      sheet.deleteRow(index + 1);
+    }
+  }
+}
+
 export function writeColumn(
   book: Book,
   name: IndexColumn,

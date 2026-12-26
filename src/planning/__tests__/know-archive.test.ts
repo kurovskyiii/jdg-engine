@@ -33,6 +33,15 @@ describe('knowArchive', () => {
         group: 'G',
         status: 'duplicate',
       }),
+      rowOf({
+        amount: 20,
+        docType: 'Invoice',
+        fileName: 'gone.pdf',
+        folder: 'I',
+        party: 'Acme',
+        sha256: 'h2',
+        status: 'deleted',
+      }),
     ]);
 
     expect([
@@ -44,6 +53,7 @@ describe('knowArchive', () => {
       'I/j.pdf',
     ]);
     expect(known.hashes.get('h1')).toBe('Z/dra.xml');
+    expect(known.hashes.has('h2')).toBe(false);
     expect(known.groups).toEqual(
       new Map([
         [
