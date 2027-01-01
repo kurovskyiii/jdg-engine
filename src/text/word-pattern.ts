@@ -49,10 +49,10 @@ const LOOKALIKES: ReadonlyMap<string, string> = new Map(
 const SPECIAL = /[.*+?^${}()|[\]\\/]/;
 const STARTS_WITH_LETTER = /^[\p{L}\d]/u;
 const ENDS_WITH_DIGIT = /\d$/;
-const NUMBER_SIGN = /(?:№|No\.?|Nr\.?)?\s*#/i;
+const NUMBER_SIGN = /\s*(?:№|No\.?|Nr\.?)$/i;
 // Why: a scan reads "№" as "Ne", "No" or "Мо" and a 1 as "l", and it may lose the digits.
-const NUMBER = String.raw`(?:№|N[eoоrEOОR0°]?\.?|М[ое]|Ло)\s?(?:(?<number>[0-9lIІОO|]{1,3})(?![\p{L}\d]))?`;
-const BARE_NUMBER = String.raw`\s?(?:(?<number>[0-9lIІОO|]{1,3})(?![\p{L}\d]))?`;
+const ANY_SIGN = String.raw`\s*(?:№|N[eoоrEOОR0°]?\.?|М[ое]|Ло)`;
+const DIGITS = String.raw`\s?(?:(?<number>[0-9lIІОO|]{1,3})(?![\p{L}\d]))?`;
 
 const charPattern = (char: string): string => {
   if (/\s/.test(char)) {
@@ -76,20 +76,25 @@ const literalPattern = (text: string): string =>
 export const checkIsTitle = (word: string): boolean =>
   /\p{Lu}/u.test(word) && !/\p{Ll}/u.test(word.replace(NUMBER_SIGN, ''));
 
-// Why: `#` in a rule stands for the number of the document, which a scan may show or lose.
-export function wordPattern(word: string, isExactCase: boolean): RegExp {
-  const sign = NUMBER_SIGN.exec(word);
-  const before = sign ? word.slice(0, sign.index) : word;
-  const after = sign ? word.slice(sign.index + sign[0].length) : '';
-  const number = sign && sign[0].trim() !== '#' ? NUMBER : BARE_NUMBER;
-  const source = [
-    STARTS_WITH_LETTER.test(word) ? String.raw`(?<![\p{L}\d])` : '',
-    literalPattern(before),
-    sign ? number : '',
-    literalPattern(after),
-    ENDS_WITH_DIGIT.test(word) ? String.raw`(?!\d)` : '',
-  ].join('');
-  return new RegExp(source, isExactCase ? 'u' : 'iu');
+const startOf = (word: string): string =>
+  STARTS_WITH_LETTER.test(word) ? String.raw`(?<![\p{L}\d])` : '';
+const flagsOf = (isExactCase: boolean): string => (isExactCase ? 'u' : 'iu');
+
+export const wordPattern = (word: string, isExactCase: boolean): RegExp =>
+  new RegExp(
+    `${startOf(word)}${literalPattern(word)}${ENDS_WITH_DIGIT.test(word) ? String.raw`(?!\d)` : ''}`,
+    flagsOf(isExactCase),
+  );
+
+// Why: the number of a document stands right after its title, and the title is found even when the
+// scan lost the number.
+export function numberPattern(title: string, isExactCase: boolean): RegExp {
+  const word = title.replace(NUMBER_SIGN, '');
+  const sign = word === title ? '' : ANY_SIGN;
+  return new RegExp(
+    `${startOf(title)}${literalPattern(word)}${sign}${DIGITS}`,
+    flagsOf(isExactCase),
+  );
 }
 
 export const readNumber = (digits: string): number =>

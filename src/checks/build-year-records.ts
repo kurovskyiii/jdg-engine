@@ -43,7 +43,7 @@ export interface YearRecordsInput {
   readonly catalog: Catalog;
   readonly monthRecords: readonly MonthRecord[];
   readonly rows: readonly IndexRow[];
-  readonly settings: Pick<Profile, 'client' | 'firstMonth'>;
+  readonly settings: Pick<Profile, 'firstMonth'>;
   readonly today: string;
 }
 

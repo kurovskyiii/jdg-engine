@@ -47,6 +47,16 @@ export const partyName = (name: string): string =>
       .trim(),
   );
 
+// Why: a transfer from abroad numbers its lines, "1/NAME 2/STREET 3/CITY", and one at home runs the
+// name into the address, which starts with a street or a number.
+const NUMBERED_LINE = /(?:^|\s)1\/(.+?)(?=\s[123]\/|$)/;
+const ADDRESS = /\s(?:(?:ul|al|os|pl)\b\.?|\S*\d).*$/iu;
+
+export const payerName = (payer: string): string =>
+  partyName(
+    (NUMBERED_LINE.exec(payer)?.[1] ?? payer).replace(LEGAL_ENDING, '').replace(ADDRESS, ''),
+  );
+
 export function readParty(text: string, role: Role, { surname }: Owner): string | undefined {
   const isOther = new RegExp(`${surname}|${otherRole(role)}`, 'i');
   return [
@@ -59,6 +69,21 @@ export function readParty(text: string, role: Role, { surname }: Owner): string 
   ]
     .map((pattern) => pattern.exec(text)?.[1])
     .find((name) => name !== undefined && !isOther.test(name));
+}
+
+const NAMED_COMPANY = new RegExp(
+  String.raw`((?:(?!${LEGAL_FORM})[\p{Lu}\d"„“][\p{L}\d&."”'-]*,? ){1,6})${LEGAL_FORM}`,
+  'gu',
+);
+
+// Why: a contract names both sides in a sentence, and the company that is not the owner is the other.
+export function readCompany(text: string, { surname }: Owner): string | undefined {
+  const isOwner = new RegExp(surname, 'i');
+  return [
+    ...text.matchAll(NAMED_COMPANY),
+  ]
+    .map(([, name = '']) => name.trim())
+    .find((name) => !isOwner.test(name));
 }
 
 const PARTY_BLOCK = 160;

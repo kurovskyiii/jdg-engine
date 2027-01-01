@@ -103,12 +103,15 @@ describe('buildYearRecords', () => {
     });
   });
 
-  it('expects no tax certificate for a year the client was not invoiced', () => {
-    const rows = DOCUMENTS.filter(
-      ({ docType }) => docType !== 'Invoice' && docType !== 'Nonresident-Tax',
+  it('waits for no certificate for the years before the first one', () => {
+    const later = DOCUMENTS.filter(({ docType }) => docType !== 'Nonresident-Tax').concat(
+      rowOf({
+        docType: 'Nonresident-Tax',
+        period: '2027',
+      }),
     );
 
-    expect(year2026(rows, '2027-06-01')?.documents).toContainEqual({
+    expect(year2026(later, '2027-06-01')?.documents).toContainEqual({
       label: 'Nonresident-Tax (Tax-Abroad)',
       status: Status.NotApplicable,
     });

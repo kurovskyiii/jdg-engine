@@ -593,7 +593,7 @@ const CONTRACTS: readonly Case[] = [
       docType: 'Addendum-01',
       folder: 'Contracts/Acme',
       party: 'Acme',
-      rule: 'RULE_Addendum',
+      rule: 'OWN_Addendum',
     },
   ],
   [
@@ -604,7 +604,7 @@ const CONTRACTS: readonly Case[] = [
     },
     {
       docType: 'Appendix-02',
-      rule: 'RULE_Appendix',
+      rule: 'OWN_Appendix',
     },
   ],
   [
@@ -637,7 +637,7 @@ const CONTRACTS: readonly Case[] = [
     {
       date: '2026-09-30',
       docType: 'Act-11',
-      rule: 'RULE_Act',
+      rule: 'OWN_Act',
       variant: 'Signed-Paper',
     },
   ],
@@ -707,7 +707,7 @@ const CONTRACTS: readonly Case[] = [
       date: '2026-02-01',
       folder: 'Contracts/Office',
       party: 'Office',
-      rule: 'VENDOR_CONTRACT',
+      rule: 'CONTRACT',
     },
   ],
   [
@@ -720,7 +720,7 @@ const CONTRACTS: readonly Case[] = [
       docType: 'Terms',
       folder: 'Contracts/Office',
       party: 'Office',
-      rule: 'VENDOR_TERMS',
+      rule: 'TERMS',
     },
   ],
   [
@@ -731,7 +731,7 @@ const CONTRACTS: readonly Case[] = [
     },
     {
       docType: 'Privacy-Policy',
-      rule: 'VENDOR_PRIVACY',
+      rule: 'PRIVACY_POLICY',
     },
   ],
 ];

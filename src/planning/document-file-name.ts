@@ -1,3 +1,4 @@
+import { Section } from '../archive/section.ts';
 import type { Classification } from '../documents/document-kind.ts';
 import { placeOf } from '../documents/placement.ts';
 import { fileNamePart } from '../text/file-name-part.ts';
@@ -6,6 +7,11 @@ export interface DocumentFile {
   readonly fileName: string;
   readonly folder: string;
 }
+
+// Why: every seller numbers his own way and some numbers cannot be read, so the name of a purchase
+// carries none; the Index keeps them all.
+const numberInName = ({ number, section }: Classification): string | undefined =>
+  section === Section.Expenses ? undefined : number && fileNamePart(number);
 
 // Why: the archive names a file <date>_<party>_<docType>[_<number>][_for-<period>][_<variant>].
 export function nameDocumentFile(found: Classification, date: string, ext: string): DocumentFile {
@@ -17,7 +23,7 @@ export function nameDocumentFile(found: Classification, date: string, ext: strin
     date,
     party,
     found.docType,
-    found.number && fileNamePart(found.number),
+    numberInName(found),
     period && `for-${period}`,
     found.variant,
   ]

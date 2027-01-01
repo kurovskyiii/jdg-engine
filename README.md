@@ -12,14 +12,19 @@ and checks them every month and every year.
   folder named after it, such as `Contracts/<party>/Acts`, and later ones go straight there.
 - **To check.** A field is either read or doubted, never guessed in silence: a document whose date, amount, period or
   party was not read is filed with the status `check`, its `notes` say what is missing, and its month turns yellow.
-  Correct the cell in the `Index` and set the status to `filed`; the Checklist follows within 15 minutes.
+  Correct the cell in the `Index` and set the status to `filed`; the Checklist follows within 15 minutes, and so do
+  the name and the month of an invoice or a payment.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
-- **Monthly check** (21st). Client invoice and payment, your own monthly documents, DRA and its UPP, ZUS payment against the DRA, PIT-5
+- **Income.** A client is whoever an invoice was written to, and there may be any number of them. Every invoice looks for
+  its payment: in full, short, in parts or together with others. It is late five days after its payment term, or on the
+  21st of the next month without one. A payment that differs from its invoice is reported, until the same client has
+  paid with the same difference three times: then that is how he pays.
+- **Monthly check** (21st). Your invoices and their payments, your own monthly documents, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
   income, and the integrity of every archived file.
   Result in the `Checklist` and `Summary` sheets and by e-mail.
 - **Checklist.** The `Checklist` sheet is redrawn after every inbox run that filed something, after an edit of
-  the `Index`, the `Adjustments` or the `Rules` and once a day, the month under way included: a value opens its file, ⏳ marks a document not due yet (the 20th; your own
+  the `Index`, the `Adjustments` or the `Documents` and once a day, the month under way included: a value opens its file, ⏳ marks a document not due yet (the 20th; your own
   monthly documents by the 20th of the next month).
 - **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and your own
   yearly documents, each after its deadline. Result in the year rows of the
@@ -40,8 +45,8 @@ Recognised documents:
 - **Printouts** of PIT-5 calculations and KPiR.
 - **Other invoices and payments** of any seller and any bank, in Polish, English or German, in złoty or another currency;
   a transfer between the owner's own accounts is filed and counts for nothing.
-- **Contracts**, terms and privacy policies of the vendors named in the rules.
-- **Your own documents**: whatever the [rules](#rules) describe.
+- **Contracts**, terms and privacy policies of anyone.
+- **Your own documents**: whatever the [`Documents` sheet](#documents-of-your-own) describes.
 
 The engine is a core with extensions. The core keeps the books and knows no bank, program or office: it says what a sale,
 a purchase, a payment, a refund or a proforma means, and reads any invoice and any transfer by the labels in common use.
@@ -54,38 +59,37 @@ Everything that has a form of its own is an extension in [`src/extensions`](src/
 | `ksef` | the XML of an invoice and any page that shows its KSeF number |
 | `infakt` | the bilingual invoice and the DRA draft of InFakt |
 | `erste` | the two confirmations of Erste Bank Polska |
-| `contracts` | contracts, terms and privacy policies of the vendors named in the rules |
-| `own-documents` | the documents the owner describes in the `Rules` sheet |
+| `contracts` | contracts, terms and privacy policies of anyone, told by their headings |
+| `own-documents` | the documents the owner describes in the `Documents` sheet |
 
 To add one, write a reader that only tells what the document says, or a kind of document with its forms, its required
 fields, its folder, what its amount means and when it is expected, and put it in the list. An extension imports nothing
 from another.
 
-## Rules
+## Documents of your own
 
-The client, the vendors and the documents only you get are described in the `Rules` sheet of `JDG Index`, one per row,
-without code:
+Nothing has to be filled in: clients, vendors, contracts, invoices, payments and everything the state prescribes are
+recognised without it. The `Documents` sheet of `JDG Index` is for what nobody else has, one row per document, and a grey
+row under its header tells what goes where:
 
-| Words | Type | Party | Folder | Expected | Difference % |
-|---|---|---|---|---|---|
-| `Acme Ltd \| ACME LIMITED` | | `Acme` | | `monthly` | `-11` |
-| `Virtual Office Sp. z o.o.` | | `Office` | | | |
-| `7/2025; ACT No. # \| АКТ № #` | `Act-#` | `Acme` | | `monthly, optional` | |
-| `CERTIFICATE; tax withheld` | `Tax-Certificate` | `Tax-Abroad` | | `yearly by 1 April` | |
-| `Polisa; Blue Umbrella` | `Policy` | `Umbrella` | `Company/Insurance` | | |
+| Document | Party | Written as | Must contain | Number after | Expected | Folder |
+|---|---|---|---|---|---|---|
+| `Invoice` | `Acme` | `Acme Ltd, ACME HOLDING` | | | `Every month by 20` | |
+| `Contract` | `Office` | `Virtual Office` | | | | |
+| `Act` | `Acme` | | `7/2025` | `ACT No., АКТ №` | `Every month, optional` | |
+| `Tax-Certificate` | `Tax-Abroad` | | `CERTIFICATE + tax withheld` | | `Every year by 1 April` | |
+| `Policy` | `Umbrella` | | `Polisa + Blue Umbrella` | | | `Company/Insurance` |
 
-- **Words** the document says: `;` means and, `|` means or, `#` is the number of the document. Words in capitals are
-  looked for in capitals only, as a title is written. Letters that look alike in Latin and Cyrillic, lost Polish marks
-  and extra spaces of a scan do not matter.
-- **Type** empty: the row names a party. The one with `monthly` is the client invoiced every month, and `Difference %`
-  is how much his payment usually differs from the invoice. With a type: the row describes a document.
-- **Folder** empty means `Contracts/<party>`, or `Periods/<year>/Annual` for a yearly document. `Annual`, `Company/…` and
-  `Contracts/…` may be given.
-- **Expected** documents that are missing turn the month or the year yellow; an `optional` one is only shown.
-- **Status** is written by the engine within 15 minutes: `✓` or what to correct. A row that is wrong is left out.
+- A comma means or, a plus means and. Words in capitals are looked for in capitals only, as a title is written. Letters
+  that look alike in Latin and Cyrillic, lost Polish marks and extra spaces of a scan do not matter.
+- **Written as** gives a party a short name for files and folders; without it the name on its documents is used.
+- **Number after** holds the words before the number of such documents: `Act` with the number 3 is filed as `Act-03`.
+- **Expected** documents are waited for from the first one that came. A missing one turns its month or year yellow, and
+  an optional one is only shown.
+- **Status** is written by the engine within 15 minutes: `✓` with the folder, or what to correct. A wrong row is left out.
 
-A rule is tried after everything the engine reads itself, and the first row that fits wins. When the rules change, the
-files in `_Unsorted` are read again.
+An invoice or a bank confirmation is never taken for a document of your own. When the sheet changes, the files in
+`_Unsorted` are read again.
 
 ## Settings
 

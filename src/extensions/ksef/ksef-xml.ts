@@ -54,6 +54,7 @@ export const ksefXml: InvoiceReader = {
     buyer: partyOf(text, 'Podmiot2'),
     currency: element(text, 'KodWaluty'),
     date: element(text, 'P_1'),
+    due: element(element(text, 'TerminPlatnosci') ?? '', 'Termin'),
     number: decode(element(text, 'P_2')),
     seller: partyOf(text, 'Podmiot1'),
     sort: element(text, 'RodzajFaktury')?.startsWith('KOR')

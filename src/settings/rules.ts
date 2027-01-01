@@ -5,44 +5,41 @@ export interface Counterparty {
   readonly party: string;
 }
 
-// Why: the client pays less than the invoice says by his usual tax and fees.
-export interface Client extends Counterparty {
-  readonly expectedDiffPct: number;
-}
-
-export interface OwnMonthly {
-  readonly every: 'month';
-  readonly isOptional: boolean;
-}
-
-export interface OwnYearly {
-  readonly due: string;
-  readonly every: 'year';
-  readonly isOptional: boolean;
-}
-
 // Why: a document only this owner gets, described by him and not by the code.
 export interface OwnDocument {
-  readonly expected: OwnMonthly | OwnYearly | undefined;
-  readonly folder: string | undefined;
-  readonly isNumbered: boolean;
+  readonly folder: string;
+  readonly party: string;
+  readonly titles: readonly RegExp[];
+  readonly type: string;
+  readonly words: readonly (readonly RegExp[])[];
+  readonly yearly: YearlyWait | undefined;
+}
+
+export interface YearlyWait {
+  readonly due: string;
+  readonly isOptional: boolean;
+}
+
+// Why: no law tells which documents come every month, so only the owner can say what to wait for.
+export interface MonthlyWait {
+  readonly day: string | undefined;
+  readonly isOptional: boolean;
   readonly party: string;
   readonly type: string;
-  // Why: a document has to carry one way to write each of them.
-  readonly words: readonly (readonly RegExp[])[];
 }
 
 export interface Rules {
-  readonly client: Client | undefined;
+  readonly awaited: readonly MonthlyWait[];
   readonly documents: readonly OwnDocument[];
-  readonly vendors: readonly Counterparty[];
+  readonly parties: readonly Counterparty[];
 }
 
 // Why: the settings come with the build, while the rules are the owner's and live in his sheet.
 export type Profile = Rules & Settings;
 
+// Why: everything has to work for an owner who described nothing.
 export const NO_RULES: Rules = {
-  client: undefined,
+  awaited: [],
   documents: [],
-  vendors: [],
+  parties: [],
 };

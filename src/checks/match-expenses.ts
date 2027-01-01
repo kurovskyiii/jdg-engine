@@ -4,8 +4,10 @@ import { checkHasVariant, Variant } from '../archive/variant.ts';
 import { monthOf } from '../calendar/month.ts';
 import { checkCounts } from '../documents/accounting.ts';
 import type { Catalog } from '../documents/catalog.ts';
-import { BOOKS_CURRENCY, Money, UNKNOWN_PARTY } from '../documents/document-kind.ts';
+import { Money, UNKNOWN_PARTY } from '../documents/document-kind.ts';
 import { roundToCents } from '../text/parse-money.ts';
+import { describeRow } from './match-income.ts';
+import { checkIsForeign } from './settle-invoices.ts';
 
 const CENT = 0.01;
 const DAY_MS = 86_400_000;
@@ -41,9 +43,6 @@ const checkIsNear = (payment: IndexRow, invoice: IndexRow): boolean =>
 
 const checkIsSameParty = (payment: IndexRow, invoice: IndexRow): boolean =>
   payment.party === invoice.party;
-
-const checkIsForeign = ({ currency }: IndexRow): boolean =>
-  currency !== '' && currency !== BOOKS_CURRENCY;
 
 const TESTS: readonly ((payment: IndexRow, invoice: IndexRow) => boolean)[] = [
   (payment, invoice) =>
@@ -83,9 +82,6 @@ function pairUp(payments: readonly IndexRow[], invoices: readonly IndexRow[]): P
   }
   return pairs;
 }
-
-const describeRow = (row: IndexRow): string =>
-  `${row.party}${row.amount ? ` ${sumOf(row).toFixed(2)}` : ''} (${row.date})`;
 
 // Why: money leaves on the day of the payment, so an expense belongs to the month it was paid in;
 // one without a payment yet is reported in the month of its invoice.

@@ -84,6 +84,7 @@ export function classifyDocument(
     date,
     docType: found.docType ?? kind.types[0],
     doubts: found.doubts ?? [],
+    due: found.due,
     form,
     group: undefined,
     isPeriodAssumed: found.isPeriodAssumed === true,

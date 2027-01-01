@@ -5,6 +5,7 @@ import type { Extraction, Price } from '../documents/document-kind.ts';
 import { BOOKS_CURRENCY, UNKNOWN_PARTY } from '../documents/document-kind.ts';
 import { findCounterparty } from '../reading/find-counterparty.ts';
 import { readAnySum } from '../reading/money.ts';
+import { payerName } from '../reading/read-party.ts';
 import type { Profile } from '../settings/rules.ts';
 import { findPublicPayee, payeeByName } from './public-payee.ts';
 import { readPublicPayment, readPublicRefund } from './public-payment.ts';
@@ -36,11 +37,15 @@ const doubtsOf = ({ amount, currency = BOOKS_CURRENCY, doubts = [] }: Transfer):
 function bookWithCounterparty(
   transfer: Transfer,
   isIncoming: boolean,
-  { vendors }: Profile,
+  { parties }: Profile,
 ): Extraction {
   const { payee, payer, text, title } = transfer;
   const counterparty = isIncoming ? payer : payee;
-  const party = findCounterparty(vendors, isIncoming ? payer : `${payee} ${title}`);
+  // Why: a shop is often paid through a payment service, which hides its name, while whoever pays an
+  // invoice does it in his own.
+  const party = isIncoming
+    ? (findCounterparty(parties, payer) ?? (payerName(payer) || undefined))
+    : (findCounterparty(parties, payee) ?? findCounterparty(parties, title));
   return {
     docType: DocType.Payment,
     notes:

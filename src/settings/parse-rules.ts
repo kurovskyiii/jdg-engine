@@ -1,192 +1,217 @@
 import { monthNumber } from '../calendar/month-names.ts';
 import { padTwo } from '../calendar/pad-two.ts';
 import { fileNamePart } from '../text/file-name-part.ts';
-import { checkIsTitle, wordPattern } from '../text/word-pattern.ts';
-import type { Client, Counterparty, OwnDocument, Rules } from './rules.ts';
+import { checkIsTitle, numberPattern, wordPattern } from '../text/word-pattern.ts';
+import type { Counterparty, MonthlyWait, OwnDocument, Rules, YearlyWait } from './rules.ts';
 
 export const RULE_COLUMNS = [
-  'Words',
-  'Type',
+  'Document',
   'Party',
-  'Folder',
+  'Written as',
+  'Must contain',
+  'Number after',
   'Expected',
-  'Difference %',
+  'Folder',
   'Status',
 ] as const;
 
 export type RuleColumn = (typeof RULE_COLUMNS)[number];
 export type RuleRow = Readonly<Record<Exclude<RuleColumn, 'Status'>, string>>;
 
+// Why: the second row of the sheet tells what to write in each column, so it is no rule.
+export const RULE_HINTS: Readonly<Record<RuleColumn, string>> = {
+  Document: 'What it is: Invoice, Act, Certificate…',
+  Expected: 'When to wait for it. Empty = never',
+  Folder: 'Empty = Contracts/<Party>, or the year for a yearly one',
+  'Must contain':
+    'Words the document says: comma = or, plus = and. Empty for an Invoice, it is recognised anyway',
+  'Number after': 'If such documents are numbered: the words right before the number',
+  Party: 'Short name of the other side, for files and folders',
+  Status: 'Filled in by the engine: ✓ or what to correct',
+  'Written as': 'How documents and bank transfers name this party, separated by commas',
+};
+
+export const ANNUAL_FOLDER = 'Annual';
+export const RULE_IS_FINE = '✓';
+export const EXPECTED_CHOICES: readonly string[] = [
+  'Every month',
+  'Every month, optional',
+  'Every month by 20',
+  'Every year by 1 April',
+  'Every year by 1 April, optional',
+];
+
+const INVOICE = 'Invoice';
+const CONTRACTS = 'Contracts';
+const SHORTEST_WORD = 3;
+const LONGEST_MONTH = 31;
+const SHORTEST_MONTH = 28;
+const EXPECTED = /^every (?:(month)(?: by (\d{1,2}))?|year by (\d{1,2}) (\p{L}+))(, ?optional)?$/iu;
+const FOLDER = /^(?:Annual|(?:Company|Contracts)(?:\/[^/\\]+)+)$/;
+
 // Why: the columns are found by their headers, so the owner may reorder them.
 export function ruleRowsOf([header = [], ...rows]: readonly (readonly string[])[]): RuleRow[] {
   return rows.map((cells) => {
-    const cell = (name: RuleColumn): string => (cells[header.indexOf(name)] ?? '').trim();
+    const cell = (name: RuleColumn): string => {
+      const text = (cells[header.indexOf(name)] ?? '').trim();
+      return text === RULE_HINTS[name] ? '' : text;
+    };
     return {
-      'Difference %': cell('Difference %'),
+      Document: cell('Document'),
       Expected: cell('Expected'),
       Folder: cell('Folder'),
+      'Must contain': cell('Must contain'),
+      'Number after': cell('Number after'),
       Party: cell('Party'),
-      Type: cell('Type'),
-      Words: cell('Words'),
+      'Written as': cell('Written as'),
     };
   });
 }
 
-export const ANNUAL_FOLDER = 'Annual';
-export const RULE_IS_FINE = '✓';
-
-const SHORTEST_WORD = 3;
-const LONGEST_MONTH = 31;
-const EXPECTED = /^(monthly|yearly by (\d{1,2}) (\p{L}+))(, ?optional)?$/iu;
-const FOLDER = /^(?:Annual|(?:Company|Contracts)(?:\/[^/\\]+)+)$/;
-const NUMBER_MARK = '#';
-const NUMBERED = /-?#$/;
-
 type Report = (problem: string) => void;
 
-// Why: semicolons part what a document has to carry, and bars the ways to write one of them.
-function parseWords(words: string, report: Report): string[][] {
-  const parts = words
-    .split(';')
-    .map((part) =>
-      part
-        .split('|')
-        .map((word) => word.trim())
-        .filter((word) => word !== ''),
-    )
-    .filter((part) => part.length > 0);
-  if (parts.length === 0) {
-    report('Words are empty');
+const listOf = (cell: string, separator: string): string[] =>
+  cell
+    .split(separator)
+    .map((word) => word.trim())
+    .filter((word) => word !== '');
+
+function wordsOf(cell: string, report: Report): string[] {
+  const words = listOf(cell, ',');
+  for (const word of words.filter(({ length }) => length < SHORTEST_WORD)) {
+    report(`"${word}" is too short to recognise anything by`);
   }
-  for (const word of parts.flat().filter(({ length }) => length < SHORTEST_WORD)) {
-    report(`"${word}" is too short to tell a document by`);
-  }
-  return parts;
+  return words;
 }
 
-function parseExpected(expected: string, report: Report): OwnDocument['expected'] {
+const patternsOf = (words: readonly string[]): RegExp[] =>
+  words.map((word) => wordPattern(word, checkIsTitle(word)));
+
+interface Expected {
+  readonly monthly?: Pick<MonthlyWait, 'day' | 'isOptional'>;
+  readonly yearly?: YearlyWait;
+}
+
+const checkIsDay = (day: string | undefined, last: number): boolean =>
+  Number(day) >= 1 && Number(day) <= last;
+
+function parseExpected(expected: string, report: Report): Expected {
   if (expected === '') {
-    return undefined;
+    return {};
   }
-  const [, every = '', day, monthName = '', optional] = EXPECTED.exec(expected) ?? [];
+  const [, monthly, monthDay, day, monthName = '', optional] = EXPECTED.exec(expected) ?? [];
   const isOptional = optional !== undefined;
-  if (every.toLowerCase() === 'monthly') {
+  if (monthly !== undefined && (monthDay === undefined || checkIsDay(monthDay, SHORTEST_MONTH))) {
     return {
-      every: 'month',
-      isOptional,
+      monthly: {
+        day: monthDay && padTwo(Number(monthDay)),
+        isOptional,
+      },
     };
   }
   const month = monthNumber(monthName);
-  if (month === undefined || Number(day) < 1 || Number(day) > LONGEST_MONTH) {
-    report('Expected is "monthly" or "yearly by 1 April", and may end with ", optional"');
-    return undefined;
+  if (month !== undefined && checkIsDay(day, LONGEST_MONTH)) {
+    return {
+      yearly: {
+        due: `${padTwo(month)}-${padTwo(Number(day))}`,
+        isOptional,
+      },
+    };
   }
-  return {
-    due: `${padTwo(month)}-${padTwo(Number(day))}`,
-    every: 'year',
-    isOptional,
-  };
+  report('Expected is chosen from the list; the day and the month may be others');
+  return {};
 }
 
-function parseDifference(difference: string, report: Report): number {
-  const value = Number(difference.replace('%', '').replace(',', '.').replace('−', '-'));
-  if (Number.isNaN(value)) {
-    report('Difference % is a number, such as -11');
-    return 0;
-  }
-  return value;
+interface RowReading {
+  readonly awaited?: MonthlyWait | undefined;
+  readonly document?: OwnDocument;
+  readonly party: Counterparty;
+  readonly problems: string[];
 }
 
-// Why: a row without a type names a party, and the one a monthly invoice is expected for is the client.
-function parseParty(row: RuleRow, report: Report): Client | Counterparty {
-  const words = parseWords(row.Words, report).flat();
-  const isClient = row.Expected.toLowerCase() === 'monthly';
-  if (row.Expected !== '' && !isClient) {
-    report('Expected of a party is "monthly", for the client invoiced every month');
+const nameOf = (cell: string): string => fileNamePart(cell).replaceAll('_', '-');
+
+// Why: a kind the engine reads by itself needs no words, and its row only names the party or says to
+// wait for it.
+function parseKnown(row: RuleRow, { monthly, yearly }: Expected, report: Report): void {
+  if (row['Must contain'] !== '' || row['Number after'] !== '' || row.Folder !== '') {
+    report(`${row.Document} is recognised by the engine, leave its words and folder empty`);
   }
-  if (row.Folder !== '') {
-    report('Folder needs a Type');
+  if (yearly || (monthly && row.Document !== INVOICE)) {
+    report('of the documents the engine recognises only an Invoice can be waited for, every month');
   }
-  const counterparty: Counterparty = {
-    names: words.map((word) => wordPattern(word, false)),
-    party: row.Party,
-  };
-  return isClient
-    ? {
-        ...counterparty,
-        expectedDiffPct: parseDifference(row['Difference %'], report),
-      }
-    : counterparty;
+  if (row['Written as'] === '' && !monthly) {
+    report('this row says nothing new: fill in Written as or Expected');
+  }
 }
 
-function parseDocument(
-  row: RuleRow,
-  reservedTypes: ReadonlySet<string>,
-  report: Report,
-): OwnDocument {
-  const words = parseWords(row.Words, report);
-  const type = fileNamePart(row.Type.replace(NUMBERED, ''));
-  if (reservedTypes.has(type)) {
-    report(`${type} is read by the engine itself`);
-  }
-  if (type === '' || type.includes(NUMBER_MARK) || type.includes('_')) {
-    report('Type is a name such as Act, or Act-# when the documents are numbered');
-  }
-  const isNumbered = NUMBERED.test(row.Type);
-  if (isNumbered !== words.flat().some((word) => word.includes(NUMBER_MARK))) {
-    report('# stands for the number both in Words and in Type, such as "Act No. #" and Act-#');
+function parseOwn(row: RuleRow, { yearly }: Expected, report: Report): OwnDocument {
+  const words = listOf(row['Must contain'], '+').map((part) => wordsOf(part, report));
+  const titles = wordsOf(row['Number after'], report);
+  if (words.length === 0) {
+    report('say in Must contain which words tell this document');
   }
   if (row.Folder !== '' && !FOLDER.test(row.Folder)) {
     report('Folder is empty, Annual, Company/… or Contracts/…');
   }
   return {
-    expected: parseExpected(row.Expected, report),
-    folder: row.Folder === '' ? undefined : row.Folder,
-    isNumbered,
+    folder: row.Folder || (yearly ? ANNUAL_FOLDER : `${CONTRACTS}/${row.Party}`),
     party: row.Party,
-    type,
-    words: words.map((part) => part.map((word) => wordPattern(word, checkIsTitle(word)))),
+    titles: titles.map((title) => numberPattern(title, checkIsTitle(title))),
+    type: row.Document,
+    words: words.map(patternsOf),
+    yearly,
   };
 }
 
-interface RowReading {
-  readonly counterparty?: Client | Counterparty;
-  readonly document?: OwnDocument;
-  readonly problems: string[];
+export interface KnownTypes {
+  readonly all: ReadonlySet<string>;
+  readonly withMoney: ReadonlySet<string>;
 }
 
-function parseRow(row: RuleRow, reservedTypes: ReadonlySet<string>): RowReading {
+function parseRow(row: RuleRow, known: KnownTypes): RowReading {
   const problems: string[] = [];
   const report: Report = (problem) => {
     problems.push(problem);
   };
-  if (row.Party === '' || fileNamePart(row.Party).replaceAll('_', '-') !== row.Party) {
-    report('Party is one short name for files, such as Blue-Door');
+  for (const column of [
+    'Document',
+    'Party',
+  ] as const) {
+    if (row[column] === '' || nameOf(row[column]) !== row[column]) {
+      report(`${column} is one short name for files, such as Blue-Door`);
+    }
   }
-  return row.Type === ''
-    ? {
-        counterparty: parseParty(row, report),
-        problems,
-      }
-    : {
-        document: parseDocument(row, reservedTypes, report),
-        problems,
-      };
+  const expected = parseExpected(row.Expected, report);
+  const reading: RowReading = {
+    awaited: expected.monthly && {
+      ...expected.monthly,
+      party: row.Party,
+      type: row.Document,
+    },
+    party: {
+      names: wordsOf(row['Written as'], report).map((name) => wordPattern(name, false)),
+      party: row.Party,
+    },
+    problems,
+  };
+  const isKnown =
+    known.withMoney.has(row.Document) ||
+    (known.all.has(row.Document) && row['Must contain'] === '');
+  if (isKnown) {
+    parseKnown(row, expected, report);
+    return reading;
+  }
+  return {
+    ...reading,
+    document: parseOwn(row, expected, report),
+  };
 }
-
-const checkIsClient = (party: Client | Counterparty): party is Client => 'expectedDiffPct' in party;
 
 const checkIsBlank = (row: RuleRow): boolean => Object.values(row).every((cell) => cell === '');
 
-// Why: the checks follow one client, so of two rows that name one the first stands.
-function reportOtherClients(readings: readonly RowReading[]): void {
-  const [, ...others] = readings.filter(
-    ({ counterparty }) => counterparty && checkIsClient(counterparty),
-  );
-  for (const { problems } of others) {
-    problems.push('only one party can be expected monthly');
-  }
-}
+const statusOf = ({ document, problems }: RowReading): string =>
+  problems.join('; ') || (document ? `${RULE_IS_FINE} filed in ${document.folder}` : RULE_IS_FINE);
 
 export interface ParsedRules {
   readonly rules: Rules;
@@ -194,33 +219,15 @@ export interface ParsedRules {
 }
 
 // Why: a wrong row is left out and says why in its own Status, so one typo never stops the filing.
-export function parseRules(
-  rows: readonly RuleRow[],
-  reservedTypes: ReadonlySet<string>,
-): ParsedRules {
-  const readings = rows.map((row) =>
-    checkIsBlank(row) ? undefined : parseRow(row, reservedTypes),
-  );
-  reportOtherClients(readings.filter((reading) => reading !== undefined));
-  const fine = readings.filter((reading) => reading?.problems.length === 0);
-  const parties = fine.flatMap((reading) => reading?.counterparty ?? []);
-  const client = parties.find(checkIsClient);
+export function parseRules(rows: readonly RuleRow[], known: KnownTypes): ParsedRules {
+  const readings = rows.map((row) => (checkIsBlank(row) ? undefined : parseRow(row, known)));
+  const fine = readings.filter((reading) => reading !== undefined && reading.problems.length === 0);
   return {
     rules: {
-      client,
+      awaited: fine.flatMap((reading) => reading?.awaited ?? []),
       documents: fine.flatMap((reading) => reading?.document ?? []),
-      // Why: a payment to a vendor may quote the client, and hardly ever the other way round.
-      vendors: [
-        ...parties.filter((party) => party !== client),
-        ...(client
-          ? [
-              client,
-            ]
-          : []),
-      ],
+      parties: fine.flatMap((reading) => (reading?.party.names.length ? reading.party : [])),
     },
-    statuses: readings.map((reading) =>
-      reading ? reading.problems.join('; ') || RULE_IS_FINE : '',
-    ),
+    statuses: readings.map((reading) => (reading ? statusOf(reading) : '')),
   };
 }

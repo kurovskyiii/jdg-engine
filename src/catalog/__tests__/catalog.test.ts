@@ -4,8 +4,8 @@ import { Section } from '../../archive/section.ts';
 import { checkCounts } from '../../documents/accounting.ts';
 import { DocType } from '../../documents/doc-type.ts';
 import { Money } from '../../documents/document-kind.ts';
-import { SETTINGS_WITHOUT_CLIENT } from '../../settings/__tests__/settings.fixtures.ts';
-import { buildCatalog, typesWithMoney } from '../build-catalog.ts';
+import { BARE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
+import { buildCatalog, knownTypes } from '../build-catalog.ts';
 import { SAMPLE_CATALOG } from './sample-catalog.fixtures.ts';
 
 const income = 'Periods/2026/01/Income';
@@ -101,20 +101,22 @@ describe('the catalogue', () => {
   });
 
   it('gives every kind a type, and every form of a kind its own place in the order', () => {
-    const plain = buildCatalog(SETTINGS_WITHOUT_CLIENT);
+    const plain = buildCatalog(BARE_SETTINGS);
 
     expect(plain.kinds.every(({ types }) => types.length > 0)).toBe(true);
     expect(plain.kinds.flatMap(({ types }) => types)).not.toContain('Act');
     expect(plain.forms.findIndex(({ form }) => form.id === 'EXPENSE_INVOICE')).toBeGreaterThan(
-      plain.forms.findIndex(({ form }) => form.id === 'VENDOR_PRIVACY'),
+      plain.forms.findIndex(({ form }) => form.id === 'PRIVACY_POLICY'),
     );
   });
 
-  it('tells the types whose money it counts, and no others', () => {
-    const types = typesWithMoney(SETTINGS_WITHOUT_CLIENT);
+  it('tells the types it has by itself and those whose money it counts', () => {
+    const { all, withMoney } = knownTypes(BARE_SETTINGS);
 
-    expect(types.has(DocType.Invoice)).toBe(true);
-    expect(types.has(DocType.Dra)).toBe(true);
-    expect(types.has('Contract')).toBe(false);
+    expect(withMoney.has(DocType.Invoice)).toBe(true);
+    expect(withMoney.has(DocType.Dra)).toBe(true);
+    expect(withMoney.has('Contract')).toBe(false);
+    expect(all.has('Contract')).toBe(true);
+    expect(all.has('Act')).toBe(false);
   });
 });

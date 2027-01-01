@@ -1,6 +1,8 @@
+import type { Awaited } from './awaited-documents.ts';
 import type { Unchecked } from './find-unchecked.ts';
 import type { HealthBase } from './health-base.ts';
 import type { MonthExpenses } from './match-expenses.ts';
+import type { MonthIncome } from './match-income.ts';
 import type { Status } from './status.ts';
 
 export type DocumentKey =
@@ -16,24 +18,20 @@ export type DocumentKey =
 export type DocumentLinks = Readonly<Partial<Record<DocumentKey, string>>>;
 
 export interface MonthFigures {
-  readonly diffPct: number | undefined;
+  readonly awaited: readonly Awaited[];
   readonly dra: number;
   readonly expenses: MonthExpenses;
-  readonly fee: number;
   readonly hasDra: boolean;
   readonly hasUpp: boolean;
   readonly health: HealthBase;
-  readonly invoiced: number;
+  readonly income: MonthIncome;
   readonly isHoliday: boolean;
   readonly links: DocumentLinks;
   readonly month: string;
   readonly offset: number;
-  // Why: the types of the owner's own monthly papers the month has.
-  readonly papers: readonly string[];
   readonly period: string;
   readonly pit5: number;
   readonly pitPaid: number;
-  readonly received: number;
   readonly unchecked: Unchecked;
   readonly zusPaid: number;
 }

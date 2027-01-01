@@ -1,7 +1,7 @@
 import { INDEX_COLUMNS, SheetName } from '../archive/archive-layout.ts';
 import { RULE_COLUMNS } from '../settings/parse-rules.ts';
 import type { Settings } from '../settings/settings.ts';
-import { formatRules } from './rules-sheet.ts';
+import { formatDocuments } from './documents-sheet.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -32,7 +32,7 @@ const HEADERS: ReadonlyMap<SheetName, readonly string[]> = new Map<SheetName, re
     ],
   ],
   [
-    SheetName.Rules,
+    SheetName.Documents,
     RULE_COLUMNS,
   ],
 ]);
@@ -49,7 +49,7 @@ export function prepareIndexBook(book: Book, { timeZone }: Settings): void {
       sheet.setFrozenRows(1);
     }
   }
-  formatRules(book);
+  formatDocuments(book);
   for (const sheet of book
     .getSheets()
     .filter((candidate) => DEFAULT_SHEET.test(candidate.getName()))) {

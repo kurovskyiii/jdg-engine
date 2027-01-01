@@ -5,12 +5,15 @@ import type { IndexRow } from '../archive/index-row.ts';
 import { checkIsCorrection } from '../archive/variant.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import type { DocumentKind } from '../documents/document-kind.ts';
+import type { Realignment } from '../planning/align-names.ts';
+import { alignNames } from '../planning/align-names.ts';
 import { checkIsSameGroupName } from '../planning/check-is-same-group-name.ts';
 import type { Rename } from '../planning/plan-entry.ts';
 import { planTypeMoves } from '../planning/type-folders.ts';
 import type { Settings } from '../settings/settings.ts';
 import { normalizeText } from '../text/normalize-text.ts';
 import { listFiles, openFolder } from './drive-archive.ts';
+import { formatIndex } from './format-index.ts';
 import {
   cellOf,
   logAction,
@@ -52,12 +55,26 @@ export function renameArchived(book: Book, settings: Settings, { folder, from, t
   });
 }
 
+// Why: a file deleted for good is reported by the integrity check, and must not stop the others from
+// being filed.
+function findFile(id: string): GoogleAppsScript.Drive.File | undefined {
+  try {
+    return DriveApp.getFileById(id);
+  } catch {
+    return undefined;
+  }
+}
+
 // Why: each file is moved before the Index learns of it, so a run cut short is made good by the next
 // one, which finds the same files still listed in the old folder.
-export function gatherCrowdedTypes(book: Book, settings: Settings): void {
+function gatherCrowdedTypes(book: Book, settings: Settings): void {
   const folders = new Map<string, string>();
   for (const { fileId, fileName, from, to } of planTypeMoves(readIndexRows(book, settings))) {
-    DriveApp.getFileById(fileId).moveTo(
+    const file = findFile(fileId);
+    if (!file) {
+      continue;
+    }
+    file.moveTo(
       openFolder(settings, {
         path: to,
         shouldCreate: true,
@@ -78,6 +95,52 @@ export function gatherCrowdedTypes(book: Book, settings: Settings): void {
       (row) => folders.get(textOf(cellOf(row, 'fileId'))) ?? cellOf(row, 'folder'),
     );
   }
+}
+
+function renameAligned(book: Book, settings: Settings): void {
+  const moves = new Map<string, Realignment>();
+  for (const move of alignNames(readIndexRows(book, settings))) {
+    const file = findFile(move.fileId);
+    if (!file) {
+      continue;
+    }
+    file.setName(move.fileName);
+    if (!move.from.startsWith(`${move.folder}/`)) {
+      file.moveTo(
+        openFolder(settings, {
+          path: move.folder,
+          shouldCreate: true,
+        }),
+      );
+    }
+    moves.set(move.fileId, move);
+    logAction(book, {
+      action: 'renamed',
+      from: move.from,
+      notes: 'its name follows the Index',
+      to: `${move.folder}/${move.fileName}`,
+    });
+  }
+  for (const column of [
+    'fileName',
+    'folder',
+  ] as const) {
+    if (moves.size > 0) {
+      writeColumn(
+        book,
+        column,
+        (row) => moves.get(textOf(cellOf(row, 'fileId')))?.[column] ?? cellOf(row, column),
+      );
+    }
+  }
+}
+
+// Why: the archive is put in order whenever something changed in it, so neither waits for the next
+// document to come.
+export function tidyArchive(book: Book, settings: Settings): void {
+  gatherCrowdedTypes(book, settings);
+  renameAligned(book, settings);
+  formatIndex(book);
 }
 
 // Why: a file Drive cannot read again has no figures, and the checks treat it as one without them.

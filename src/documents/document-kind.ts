@@ -41,6 +41,7 @@ export interface Extraction {
   readonly date?: string | undefined;
   readonly docType?: string | undefined;
   readonly doubts?: readonly string[];
+  readonly due?: string | undefined;
   readonly isPeriodAssumed?: boolean;
   readonly key?: string | undefined;
   readonly notes?: readonly string[];
@@ -77,6 +78,7 @@ export interface Classification {
   date: string | undefined;
   docType: string;
   readonly doubts: readonly string[];
+  readonly due: string | undefined;
   readonly form: DocumentForm;
   group: string | undefined;
   readonly isPeriodAssumed: boolean;
@@ -92,13 +94,14 @@ export interface Classification {
 }
 
 // Why: an official format or a mark only one document has is tried first, then a layout known from
-// one bank, then the labels any bank or shop may print, and last the words the owner describes his own
-// papers by, whatever the order of the catalogue.
+// one bank, then the words the owner describes his own papers by, the heading of a contract, and last
+// the labels any bank or shop may print, whatever the order of the catalogue.
 export enum Certainty {
   Exact = 0,
   Layout = 1,
-  Labelled = 2,
-  Described = 3,
+  Described = 2,
+  Headed = 3,
+  Labelled = 4,
 }
 
 export interface DocumentForm {
@@ -140,7 +143,6 @@ export enum Importance {
 export interface MonthlyExpectation {
   readonly dueDay: string;
   readonly importance: Importance;
-  readonly monthsLater?: number;
 }
 
 export interface YearlyExpectation {

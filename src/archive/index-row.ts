@@ -6,6 +6,7 @@ export interface IndexRow {
   readonly data: Figures | undefined;
   readonly date: string;
   readonly docType: string;
+  readonly due: string;
   readonly fileId: string;
   readonly fileName: string;
   readonly folder: string;

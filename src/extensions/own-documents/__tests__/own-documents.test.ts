@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
+import { rowOf } from '../../../archive/__tests__/index-row.fixtures.ts';
 import { Importance } from '../../../documents/document-kind.ts';
-import { ruleOf, SAMPLE_SETTINGS } from '../../../settings/__tests__/settings.fixtures.ts';
+import {
+  KNOWN_TYPES,
+  ruleOf,
+  SAMPLE_SETTINGS,
+} from '../../../settings/__tests__/settings.fixtures.ts';
 import { parseRules } from '../../../settings/parse-rules.ts';
 import { ownDocumentsExtension } from '../own-documents-extension.ts';
 
@@ -73,28 +78,23 @@ describe('a document the owner described', () => {
     expect(read('Nonresident-Tax', text)?.period).toBe(period);
   });
 
-  it('goes where the rule says, and to the papers of its party otherwise', () => {
+  it('goes to the folder of its row, or to the year it closes', () => {
     const { rules } = parseRules(
       [
         {
+          Document: 'Policy',
           Folder: 'Company/Insurance',
+          'Must contain': 'Polisa',
           Party: 'Umbrella',
-          Type: 'Policy',
-          Words: 'Polisa',
         },
         {
+          Document: 'Summary',
           Folder: 'Annual',
+          'Must contain': 'Zestawienie roczne',
           Party: 'Office',
-          Type: 'Summary',
-          Words: 'Zestawienie roczne',
-        },
-        {
-          Party: 'Office',
-          Type: 'Notice',
-          Words: 'Wypowiedzenie',
         },
       ].map(ruleOf),
-      new Set(),
+      KNOWN_TYPES,
     );
 
     expect(
@@ -109,21 +109,51 @@ describe('a document the owner described', () => {
     ).toEqual([
       'Company/Insurance',
       'Periods/2026/Annual',
-      'Contracts/Office',
     ]);
   });
 
-  it('only warns when it is missing, or only informs when it is optional', () => {
-    const expected = kindsOf(SAMPLE_SETTINGS).flatMap(({ monthly, yearly }) =>
+  it('is waited for from the first year it came for', () => {
+    const [yearly] = kindsOf(SAMPLE_SETTINGS).flatMap((kind) => kind.yearly ?? []);
+    const filed = rowOf({
+      docType: 'Nonresident-Tax',
+      period: '2026',
+    });
+
+    expect(yearly?.importance).toBe(Importance.Advised);
+    expect(yearly?.isExpected?.([], '2025')).toBe(true);
+    expect(
       [
-        monthly?.importance,
-        yearly?.importance,
-      ].filter((importance) => importance !== undefined),
+        '2025',
+        '2026',
+        '2027',
+      ].map((year) =>
+        yearly?.isExpected?.(
+          [
+            filed,
+          ],
+          year,
+        ),
+      ),
+    ).toEqual([
+      false,
+      true,
+      true,
+    ]);
+  });
+
+  it('only informs when it is optional', () => {
+    const { rules } = parseRules(
+      [
+        ruleOf({
+          Document: 'Summary',
+          Expected: 'Every year by 31 January, optional',
+          'Must contain': 'Zestawienie roczne',
+          Party: 'Office',
+        }),
+      ],
+      KNOWN_TYPES,
     );
 
-    expect(expected).toEqual([
-      Importance.Informative,
-      Importance.Advised,
-    ]);
+    expect(kindsOf(rules)[0]?.yearly?.importance).toBe(Importance.Informative);
   });
 });

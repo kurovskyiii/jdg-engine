@@ -6,6 +6,7 @@ import { labelledTransferReader } from '../books/labelled-transfer.ts';
 import { paymentKinds } from '../books/payment-kinds.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import { createCatalog } from '../documents/catalog.ts';
+import type { DocumentKind } from '../documents/document-kind.ts';
 import { ceidgExtension } from '../extensions/ceidg/ceidg-extension.ts';
 import { contractsExtension } from '../extensions/contracts/contracts-extension.ts';
 import { ersteExtension } from '../extensions/erste/erste-extension.ts';
@@ -14,6 +15,7 @@ import { ksefExtension } from '../extensions/ksef/ksef-extension.ts';
 import { ownDocumentsExtension } from '../extensions/own-documents/own-documents-extension.ts';
 import { taxExtension } from '../extensions/tax/tax-extension.ts';
 import { zusExtension } from '../extensions/zus/zus-extension.ts';
+import type { KnownTypes } from '../settings/parse-rules.ts';
 import type { Profile } from '../settings/rules.ts';
 import { NO_RULES } from '../settings/rules.ts';
 import type { Settings } from '../settings/settings.ts';
@@ -55,13 +57,17 @@ export function buildCatalog(settings: Profile): Catalog {
   });
 }
 
-// Why: the checks count money by these types, so a rule of the owner may not take one of them over.
-export const typesWithMoney = (settings: Settings): ReadonlySet<string> =>
-  new Set(
-    buildCatalog({
-      ...settings,
-      ...NO_RULES,
-    })
-      .kinds.filter(({ accounting }) => accounting !== undefined)
-      .flatMap(({ types }) => types),
-  );
+// Why: the owner describes only what the engine does not know, so his rules are read against the kinds
+// it has by itself.
+export function knownTypes(settings: Settings): KnownTypes {
+  const { kinds } = buildCatalog({
+    ...settings,
+    ...NO_RULES,
+  });
+  const typesOf = (some: readonly DocumentKind[]): Set<string> =>
+    new Set(some.flatMap(({ types }) => types));
+  return {
+    all: typesOf(kinds),
+    withMoney: typesOf(kinds.filter(({ accounting }) => accounting !== undefined)),
+  };
+}

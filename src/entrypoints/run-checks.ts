@@ -4,25 +4,25 @@ import type { IndexRow } from '../archive/index-row.ts';
 import { periodFolder, Section } from '../archive/section.ts';
 import { monthOf, monthRange, previousMonth } from '../calendar/month.ts';
 import { buildCatalog } from '../catalog/build-catalog.ts';
+import { paperTypes } from '../checks/awaited-documents.ts';
 import { buildMonthRecords } from '../checks/build-month-records.ts';
 import type { YearRecord } from '../checks/build-year-records.ts';
 import { buildYearRecords } from '../checks/build-year-records.ts';
 import { findIntegrityProblems, selectTracked } from '../checks/find-integrity-problems.ts';
 import { selectUnchecked } from '../checks/find-unchecked.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
-import { readExpectations } from '../checks/monthly-expectations.ts';
 import { writeAnnualReport } from '../checks/write-annual-report.ts';
 import { writeMonthlyReport } from '../checks/write-monthly-report.ts';
 import type { MonthRow } from '../integrations/checklist-sheet.ts';
 import { writeChecklistSheet } from '../integrations/checklist-sheet.ts';
 import { checkedAt, today } from '../integrations/clock.ts';
+import { readProfile, writeStatuses } from '../integrations/documents-sheet.ts';
 import { checkIsDrawn, rememberDrawn } from '../integrations/drawn-state.ts';
 import { folderUrl, listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatAdjustments, formatIndex } from '../integrations/format-index.ts';
 import { readAdjustments } from '../integrations/index-sheet.ts';
-import { markTrashed, withFigures } from '../integrations/maintain-archive.ts';
+import { markTrashed, tidyArchive, withFigures } from '../integrations/maintain-archive.ts';
 import { readFileStates } from '../integrations/read-file-states.ts';
-import { readProfile, writeRuleStatuses } from '../integrations/rules-sheet.ts';
 import { sendReport, sheetLink } from '../integrations/send-report.ts';
 import { writeSummarySheet } from '../integrations/summary-sheet.ts';
 import type { Profile } from '../settings/rules.ts';
@@ -53,21 +53,22 @@ function monthRecordsUpTo(
   });
 }
 
-const withExpensesFolder = (settings: Settings, records: readonly MonthRecord[]): MonthRow[] =>
+// Why: a single invoice opens from its amount, and several open as the folder that holds them.
+const withFolders = (settings: Settings, records: readonly MonthRecord[]): MonthRow[] =>
   records.map((record) => {
     const { total, issues } = record.expenses;
-    const hasExpenses = total > 0 || issues.length > 0;
+    const folderOf = (section: Section): string | undefined =>
+      folderUrl(
+        settings,
+        periodFolder({
+          month: record.month,
+          section,
+        }),
+      );
     return {
       ...record,
-      expensesFolder: hasExpenses
-        ? folderUrl(
-            settings,
-            periodFolder({
-              month: record.month,
-              section: Section.Expenses,
-            }),
-          )
-        : undefined,
+      expensesFolder: total > 0 || issues.length > 0 ? folderOf(Section.Expenses) : undefined,
+      incomeFolder: record.income.invoices.length > 1 ? folderOf(Section.Income) : undefined,
     };
   });
 
@@ -109,10 +110,10 @@ function drawSheets(
   writeChecklistSheet(book, {
     checkedAt: checkedAt(settings),
     integrity,
-    paperTypes: readExpectations(buildCatalog(settings)).papers.map(({ type }) => type),
-    records: withExpensesFolder(settings, records),
+    paperTypes: paperTypes(settings.awaited),
+    records: withFolders(settings, records),
     unchecked: selectUnchecked(filed).length,
-    unreadRules: writeRuleStatuses(book, settings),
+    unreadRules: writeStatuses(book, settings),
     unsorted: unsortedCount(settings),
     years: yearRecordsOf(settings, filed, records),
   });
@@ -135,6 +136,7 @@ export function refreshChecklist(book: Book, settings: Profile): void {
 export function redrawIfStale(settings: Settings): void {
   const book = openIndexBook(settings);
   if (!checkIsDrawn(book, settings)) {
+    tidyArchive(book, settings);
     refreshChecklist(book, readProfile(book, settings));
   }
 }

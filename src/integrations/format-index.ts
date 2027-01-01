@@ -19,6 +19,7 @@ const HIDDEN: readonly IndexColumn[] = [
   'confidence',
   'originalName',
   'data',
+  'due',
 ];
 const DATE_WIDTH = 90;
 const PERIOD_WIDTH = 70;

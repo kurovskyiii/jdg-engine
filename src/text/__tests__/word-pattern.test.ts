@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
-import { checkIsTitle, readNumber, wordPattern } from '../word-pattern.ts';
+import { checkIsTitle, numberPattern, readNumber, wordPattern } from '../word-pattern.ts';
 
 const numberIn = (word: string, text: string): string | undefined =>
-  wordPattern(word, true).exec(text)?.groups?.number;
+  numberPattern(word, true).exec(text)?.groups?.number;
 
 describe('the words of a rule', () => {
   it.each([
@@ -48,40 +48,40 @@ describe('the words of a rule', () => {
 
   it('keep their case when it is asked for', () => {
     expect(wordPattern('ACT OF WORK', true).test('the act of work')).toBe(false);
-    expect(checkIsTitle('АКТ № #')).toBe(true);
-    expect(checkIsTitle('LICENSE RIGHTS No. #')).toBe(true);
+    expect(checkIsTitle('АКТ №')).toBe(true);
+    expect(checkIsTitle('LICENSE RIGHTS No.')).toBe(true);
     expect(checkIsTitle('31-12/25')).toBe(false);
     expect(checkIsTitle('Acme Ltd')).toBe(false);
   });
 
   it.each([
     [
-      'АКТ № #',
+      'АКТ №',
       'АКТ №14 ПРИЙНЯТТЯ',
       '14',
     ],
     [
-      'АКТ № #',
+      'АКТ №',
       'AKT Noll ПРИЙНЯТТЯ',
       'll',
     ],
     [
-      'ADDENDUM No. #',
+      'ADDENDUM No.',
       'ADDENDUM NO. 1 to',
       '1',
     ],
     [
-      'REPORT #',
+      'REPORT',
       'REPORT 7 of',
       '7',
     ],
     [
-      'АКТ № #',
+      'АКТ №',
       'АКТ № ПРИЙНЯТТЯ',
       undefined,
     ],
   ])('%s reads the number of "%s"', (word, text, number) => {
-    expect(wordPattern(word, true).test(text)).toBe(true);
+    expect(numberPattern(word, true).test(text)).toBe(true);
     expect(numberIn(word, text)).toBe(number);
   });
 

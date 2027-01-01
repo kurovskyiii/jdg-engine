@@ -14,6 +14,7 @@ export function fileEntry(entry: WorkEntry, found: Classification): void {
   entry.number = found.number;
   entry.party = found.party;
   entry.docType = found.docType;
+  entry.due = found.due;
   entry.group = found.group;
   entry.confidence = isClear ? found.confidence : Confidence.Low;
   entry.data = found.data;

@@ -1,14 +1,16 @@
+import type { IndexRow } from '../archive/index-row.ts';
+import { DUE_DAY } from '../books/due-day.ts';
+import { monthOf, nextMonth } from '../calendar/month.ts';
+import { DocType } from '../documents/doc-type.ts';
 import type { MonthlyExpectation } from '../documents/document-kind.ts';
-import { Importance } from '../documents/document-kind.ts';
-import type { Client } from '../settings/rules.ts';
+import type { Awaited } from './awaited-documents.ts';
+import { describeRow } from './match-income.ts';
 import type { MonthFigures, MonthRecord, MonthStatuses } from './month-record.ts';
 import type { MonthlyExpectations } from './monthly-expectations.ts';
 import { dueDateOf } from './monthly-expectations.ts';
 import { Status, worstStatus } from './status.ts';
 
 const CENT = 0.01;
-// Why: a fee or a rounding moves the usual difference a little.
-const TOLERANCE_PCT = 0.2;
 
 interface Day {
   readonly month: string;
@@ -16,9 +18,7 @@ interface Day {
 }
 
 export interface Judgement {
-  readonly client: Client | undefined;
   readonly expected: MonthlyExpectations;
-  readonly firstMonth: string;
   readonly today: string;
 }
 
@@ -44,82 +44,92 @@ type Verdict = readonly [
 
 const money = (amount: number): string => amount.toFixed(2);
 
-function judgeInvoice(
-  { month, invoiced }: MonthFigures,
-  { client, firstMonth }: Judgement,
-): Verdict {
-  if (!client || (month === firstMonth && !invoiced)) {
-    return [
-      Status.NotApplicable,
-      undefined,
-    ];
-  }
-  return [
-    invoiced ? Status.Ok : Status.Bad,
-    'no client invoice',
-  ];
-}
-
-function judgeReceived({ invoiced, received }: MonthFigures): Verdict {
-  if (!invoiced) {
-    return [
-      Status.NotApplicable,
-      undefined,
-    ];
-  }
-  return [
-    received ? Status.Ok : Status.Bad,
-    'invoice not paid / no bank confirmation',
-  ];
-}
-
-interface PaperVerdict {
-  readonly expectation: MonthlyExpectation;
-  readonly verdict: Verdict;
-}
-
-// Why: the owner's own papers follow the work, so a month without an invoice owes none.
-function judgePapers(
-  { invoiced, month, papers }: MonthFigures,
-  { client, expected, today }: Judgement,
-): PaperVerdict[] {
-  return expected.papers
-    .filter(() => invoiced > 0 || !client)
-    .map(({ expectation, type }) => ({
-      expectation,
-      verdict: untilDue(
-        [
-          papers.includes(type) ? Status.Ok : Status.Bad,
-          `no ${type}`,
-        ],
-        expectation,
-        {
-          month,
-          today,
-        },
-      ),
-    }));
-}
-
-// Why: a missing paper is shown as missing, but the month only warns of one its owner asked for.
-const asWarning = ([status, issue]: Verdict): Verdict => [
-  status === Status.Bad ? Status.Warn : status,
-  issue,
+const NOTHING: Verdict = [
+  Status.NotApplicable,
+  undefined,
 ];
 
-function judgeDiff({ diffPct }: MonthFigures, { client }: Judgement): Verdict {
-  if (diffPct === undefined) {
+// Why: what the owner asked to wait for is his wish and no law, so a missing one only warns.
+function judgeAwaited(awaited: readonly Awaited[]): Verdict {
+  const missing = awaited.filter(({ status }) => status !== Status.Ok);
+  const overdue = missing.filter(({ status }) => status === Status.Bad);
+  if (overdue.length > 0) {
     return [
-      Status.NotApplicable,
-      undefined,
+      Status.Warn,
+      overdue.map(({ label }) => label).join('; '),
     ];
   }
-  const expected = client?.expectedDiffPct ?? 0;
-  const isUsual = Math.abs(diffPct - expected) <= TOLERANCE_PCT;
+  return missing.length > 0
+    ? [
+        Status.Pending,
+        undefined,
+      ]
+    : NOTHING;
+}
+
+function judgeInvoice({ awaited, income: { invoices } }: MonthFigures): Verdict {
+  const verdict = judgeAwaited(awaited.filter(({ type }) => type === DocType.Invoice));
+  return verdict === NOTHING && invoices.length > 0
+    ? [
+        Status.Ok,
+        undefined,
+      ]
+    : verdict;
+}
+
+// Why: a client has until the date on the invoice, and the bank a few days more; without that date
+// the invoice waits until its month is checked.
+const GRACE_DAYS = 5;
+const DAY_MS = 86_400_000;
+const ISO_LENGTH = 10;
+
+const payableUntil = ({ date, due }: IndexRow): string =>
+  due === ''
+    ? `${nextMonth(monthOf(date))}-${DUE_DAY}`
+    : new Date(Date.parse(due) + GRACE_DAYS * DAY_MS).toISOString().slice(0, ISO_LENGTH);
+
+function judgeReceived({ income }: MonthFigures, today: string): Verdict {
+  const overdue = income.unpaid.filter((invoice) => payableUntil(invoice) < today);
+  if (overdue.length > 0) {
+    return [
+      Status.Bad,
+      overdue.map((invoice) => `no payment for the invoice ${describeRow(invoice)}`).join('; '),
+    ];
+  }
+  if (income.strays.length > 0) {
+    return [
+      Status.Warn,
+      income.strays.join('; '),
+    ];
+  }
+  if (income.invoices.length === 0) {
+    return NOTHING;
+  }
   return [
-    isUsual ? Status.Ok : Status.Warn,
-    `received ${diffPct.toFixed(1)}% vs invoice (usual ${expected}%)`,
+    income.unpaid.length > 0 ? Status.Pending : Status.Ok,
+    undefined,
   ];
+}
+
+function judgeDiff({ income: { diffPct, unusual } }: MonthFigures): Verdict {
+  if (unusual.length > 0) {
+    return [
+      Status.Warn,
+      unusual.join('; '),
+    ];
+  }
+  return diffPct === undefined
+    ? NOTHING
+    : [
+        Status.Ok,
+        undefined,
+      ];
+}
+
+// Why: an optional paper is shown as missing in its column and never touches the month.
+function shownPapers({ awaited }: MonthFigures): Status {
+  const papers = awaited.filter(({ type }) => type !== DocType.Invoice);
+  return papers.length > 0 ? worstStatus(papers.map(({ status }) => status)) : Status.NotApplicable;
 }
 
 function judgeExpenses({ expenses: { issues, total }, unchecked }: MonthFigures): Verdict {
@@ -217,13 +227,12 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     month: figures.month,
     today,
   };
-  const invoice = untilDue(judgeInvoice(figures, judgement), expected.invoice, day);
-  const received = untilDue(judgeReceived(figures), expected.received, day);
-  const papers = judgePapers(figures, judgement);
-  const paperWarnings = papers
-    .filter(({ expectation }) => expectation.importance !== Importance.Informative)
-    .map(({ verdict }) => asWarning(verdict));
-  const diff = judgeDiff(figures, judgement);
+  const invoice = judgeInvoice(figures);
+  const received = judgeReceived(figures, today);
+  const papers = judgeAwaited(
+    figures.awaited.filter(({ isOptional, type }) => !isOptional && type !== DocType.Invoice),
+  );
+  const diff = judgeDiff(figures);
   const expenses = judgeExpenses(figures);
   const [draVerdict, uppVerdict] = judgeDeclaration(figures);
   const dra = untilDue(draVerdict, expected.dra, day);
@@ -235,11 +244,11 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
   const issues = [
     ...problemOf(invoice),
     ...problemOf(received),
-    ...paperWarnings.flatMap(problemOf),
+    ...problemOf(papers),
     ...problemOf(diff),
-    ...(figures.fee
+    ...(figures.income.fee
       ? [
-          `bank fee ${money(figures.fee)} (Adjustments)`,
+          `bank fee ${money(figures.income.fee)} (Adjustments)`,
         ]
       : []),
     ...problemOf(expenses),
@@ -256,7 +265,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     ...figures.unchecked.other,
   ];
   const judged = [
-    ...paperWarnings,
+    papers,
     invoice,
     received,
     diff,
@@ -277,10 +286,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     health: health[0],
     invoice: invoice[0],
     offset: figures.offset ? Status.Info : Status.NotApplicable,
-    papers:
-      papers.length > 0
-        ? worstStatus(papers.map(({ verdict: [status] }) => status))
-        : Status.NotApplicable,
+    papers: shownPapers(figures),
     pit: pit[0],
     received: received[0],
     status: worstStatus(judged),

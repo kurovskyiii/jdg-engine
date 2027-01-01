@@ -1,17 +1,16 @@
 import { FolderPath } from '../archive/archive-layout.ts';
 import { buildCatalog } from '../catalog/build-catalog.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
+import { formatDocuments, readProfile, takeRulesChange } from '../integrations/documents-sheet.ts';
 import { listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
-import { formatIndex } from '../integrations/format-index.ts';
 import {
   appendIndexRow,
   dropIndexRows,
   logAction,
   readIndexRows,
 } from '../integrations/index-sheet.ts';
-import { gatherCrowdedTypes, renameArchived } from '../integrations/maintain-archive.ts';
+import { renameArchived, tidyArchive } from '../integrations/maintain-archive.ts';
 import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
-import { formatRules, readProfile, takeRulesChange } from '../integrations/rules-sheet.ts';
 import { knowArchive } from '../planning/know-archive.ts';
 import { planBatch } from '../planning/plan-batch.ts';
 import type { Settings } from '../settings/settings.ts';
@@ -94,7 +93,7 @@ function returnUnsorted(settings: Settings): void {
 export function fileInbox(settings: Settings): void {
   const book = openIndexBook(settings);
   if (takeRulesChange(book)) {
-    formatRules(book);
+    formatDocuments(book);
     returnUnsorted(settings);
   }
   const files = takeInbox(settings);
@@ -137,7 +136,6 @@ export function fileInbox(settings: Settings): void {
       });
     }
   }
-  gatherCrowdedTypes(book, settings);
-  formatIndex(book);
+  tidyArchive(book, settings);
   refreshChecklist(book, profile);
 }

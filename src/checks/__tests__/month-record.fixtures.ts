@@ -2,29 +2,37 @@ import type { MonthRecord } from '../month-record.ts';
 import { Status } from '../status.ts';
 
 export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
-  diffPct: undefined,
+  awaited: [],
   dra: 0,
   expenses: {
     issues: [],
     total: 0,
   },
-  fee: 0,
   hasDra: true,
   hasUpp: true,
   health: {
     status: Status.NotApplicable,
   },
-  invoiced: 0,
+  income: {
+    cash: 0,
+    diffPct: undefined,
+    fee: 0,
+    invoiced: 0,
+    invoices: [],
+    payments: [],
+    received: 0,
+    strays: [],
+    unpaid: [],
+    unusual: [],
+  },
   isHoliday: false,
   issues: [],
   links: {},
   month,
   offset: 0,
-  papers: [],
   period: month,
   pit5: 0,
   pitPaid: 0,
-  received: 0,
   statuses: {
     papers: status,
     diff: status,

@@ -41,12 +41,12 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
     value: ({ month }) => firstDayOf(month),
     width: MONTH_WIDTH,
   },
-  amountColumn('Received', ({ received }) => received),
+  amountColumn('Received', ({ income }) => income.cash),
   amountColumn('Expenses', ({ expenses }) => expenses.total),
   amountColumn('ZUS', ({ zusPaid }) => zusPaid),
   amountColumn('PIT', ({ pitPaid }) => pitPaid),
-  amountColumn('Left', ({ received, expenses, zusPaid, pitPaid }) =>
-    roundToCents(received - expenses.total - zusPaid - pitPaid),
+  amountColumn('Left', ({ expenses, income, pitPaid, zusPaid }) =>
+    roundToCents(income.cash - expenses.total - zusPaid - pitPaid),
   ),
 ];
 

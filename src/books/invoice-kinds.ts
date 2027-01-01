@@ -1,9 +1,8 @@
 import { Section } from '../archive/section.ts';
 import { DocType } from '../documents/doc-type.ts';
 import type { DocumentKind } from '../documents/document-kind.ts';
-import { Importance, Money, Need } from '../documents/document-kind.ts';
+import { Money, Need } from '../documents/document-kind.ts';
 import { placeBySection } from '../documents/placement.ts';
-import { DUE_DAY } from './due-day.ts';
 
 const INVOICE = {
   forms: [],
@@ -31,10 +30,6 @@ export const invoiceKinds: readonly DocumentKind[] = [
     accounting: {
       ledger: Section.Income,
       money: Money.Due,
-    },
-    monthly: {
-      dueDay: DUE_DAY,
-      importance: Importance.Required,
     },
     section: Section.Income,
     types: [

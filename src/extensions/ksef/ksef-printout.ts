@@ -2,7 +2,12 @@ import type { InvoiceReader } from '../../books/invoice.ts';
 import { InvoiceSort } from '../../books/invoice.ts';
 import { findDate, findDates } from '../../calendar/iso-date.ts';
 import { Certainty } from '../../documents/document-kind.ts';
-import { ISSUE_DATES, readInvoiceNumber, readInvoiceTotal } from '../../reading/invoice-labels.ts';
+import {
+  ISSUE_DATES,
+  readDueDate,
+  readInvoiceNumber,
+  readInvoiceTotal,
+} from '../../reading/invoice-labels.ts';
 import { partyBlock, Role, readParty } from '../../reading/read-party.ts';
 
 // Why: a number of KSeF holds the NIP of the seller and the day the system took the invoice, and the
@@ -60,6 +65,7 @@ export const ksefPrintout: InvoiceReader = {
       },
       currency: total?.currency,
       date: readDate(text),
+      due: readDueDate(text),
       number: readNumber(text),
       seller: {
         name: readParty(text, Role.Seller, NOBODY),

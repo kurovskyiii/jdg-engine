@@ -46,6 +46,12 @@ export const ISSUE_DATES: readonly RegExp[] = [
 export const readIssueDate = (text: string): string | undefined =>
   findDate(text, ISSUE_DATES) ?? readDateByColumn(text);
 
+const DUE_DATES = datesAfter(
+  String.raw`(?:Termin (?:p[lł]atno[sś]ci|zap[lł]aty)(?: ?\/ ?Due date)?|(?:Payment )?due date|Due|F[aä]llig(?:keitsdatum| am)?):? `,
+);
+
+export const readDueDate = (text: string): string | undefined => findDate(text, DUE_DATES);
+
 const DAY_OR_MONTH = /(?:date|issued?|issue)[^\d]{0,12}(\d{1,2})\/(\d{1,2})\/20\d\d/i;
 const MONTHS_IN_YEAR = 12;
 

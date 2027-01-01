@@ -10,6 +10,7 @@ export const newEntry = (document: SourceDocument): WorkEntry => ({
   data: undefined,
   date: undefined,
   docType: undefined,
+  due: undefined,
   ext: document.ext,
   fileName: '',
   folder: '',

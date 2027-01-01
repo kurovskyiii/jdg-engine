@@ -51,7 +51,6 @@ export const paymentKinds: readonly DocumentKind[] = [
   {
     ...PAYMENT,
     ...countedIn(Section.Income, Money.Paid),
-    monthly: EVERY_MONTH,
     types: [
       DocType.Payment,
     ],

@@ -10,13 +10,13 @@ const DRAWN_STATE = 'DRAWN_STATE';
 const properties = (): GoogleAppsScript.Properties.Properties =>
   PropertiesService.getScriptProperties();
 
-// Why: the sheets are drawn from the Index, the Adjustments, the Rules and the day, so a change of any
+// Why: the sheets are drawn from the Index, the Adjustments, the Documents and the day, so a change of any
 // of them makes what is drawn stale.
 function stateOf(book: Book, settings: Settings): string {
   const cells = [
     SheetName.Index,
     SheetName.Adjustments,
-    SheetName.Rules,
+    SheetName.Documents,
   ].map((name) => book.getSheetByName(name)?.getDataRange().getValues());
   return sha256Of(
     Utilities.newBlob(

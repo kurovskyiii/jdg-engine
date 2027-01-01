@@ -4,7 +4,7 @@ export enum SheetName {
   Checklist = 'Checklist',
   Summary = 'Summary',
   Adjustments = 'Adjustments',
-  Rules = 'Rules',
+  Documents = 'Documents',
 }
 
 export enum FolderPath {
@@ -44,6 +44,7 @@ export const INDEX_COLUMNS = [
   'originalName',
   'status',
   'data',
+  'due',
 ] as const;
 
 export type IndexColumn = (typeof INDEX_COLUMNS)[number];

@@ -12,7 +12,8 @@ Keeps the primary documents of one Polish sole proprietorship (JDG) in order on 
 - **Kind**: one sort of document in the catalogue: the forms it arrives in, the fields it must have, where it is filed,
   what its amount means in the books and when it is expected.
 - **Extension**: a bank, a program or an office: the kinds it adds and the readers of its forms.
-- **Rule**: a party or a document of the owner's own, described by him in the `Rules` sheet.
+- **Own document**: one only this owner gets, described by him in the `Documents` sheet.
+- **Settlement**: an invoice of the owner with the payments that settled it.
 - **Form**: one shape a kind arrives in, such as an XML, a printout or the confirmation of a bank.
 - **Group**: a declaration with its confirmations and copies, filed under one base name.
 - **Doubt**: a field a document must have that was not read; its file waits with the status `check`.

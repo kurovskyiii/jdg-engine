@@ -1,75 +1,75 @@
 import { describe, expect, it } from 'bun:test';
 
 import type { RuleRow } from '../parse-rules.ts';
-import { parseRules, RULE_IS_FINE, ruleRowsOf } from '../parse-rules.ts';
-import { ruleOf, SAMPLE_RULES } from './settings.fixtures.ts';
+import { parseRules, RULE_HINTS, RULE_IS_FINE, ruleRowsOf } from '../parse-rules.ts';
+import { KNOWN_TYPES, ruleOf, SAMPLE_RULE_CELLS, SAMPLE_RULES } from './settings.fixtures.ts';
 
-const RESERVED = new Set([
-  'Invoice',
-]);
-
-const statusOf = (cells: Partial<RuleRow>): string | undefined =>
-  parseRules(
-    [
-      ruleOf(cells),
-    ],
-    RESERVED,
-  ).statuses[0];
+const parse = (...rows: readonly Partial<RuleRow>[]) => parseRules(rows.map(ruleOf), KNOWN_TYPES);
 
 const act: Partial<RuleRow> = {
+  Document: 'Act',
+  'Must contain': 'ACT OF WORK',
   Party: 'Acme',
-  Type: 'Act',
-  Words: 'ACT OF WORK',
 };
-const acme: Partial<RuleRow> = {
+const invoice: Partial<RuleRow> = {
+  Document: 'Invoice',
   Party: 'Acme',
-  Words: 'Acme Ltd',
+  'Written as': 'Acme Ltd',
 };
+const EXPECTED_PROBLEM = 'Expected is chosen from the list; the day and the month may be others';
 
-describe('the rules of the owner', () => {
-  it('name the parties, with the client last, and describe the documents', () => {
-    const { rules, statuses } = parseRules(SAMPLE_RULES, RESERVED);
+describe('the documents the owner describes', () => {
+  it('name their parties, tell what to wait for and how to recognise the rest', () => {
+    const { rules, statuses } = parseRules(SAMPLE_RULES, KNOWN_TYPES);
 
-    expect(new Set(statuses)).toEqual(
-      new Set([
-        RULE_IS_FINE,
-      ]),
-    );
-    expect(rules.client?.party).toBe('Acme');
-    expect(rules.client?.expectedDiffPct).toBe(-10);
-    expect(rules.vendors.map(({ party }) => party)).toEqual([
+    expect(statuses.every((status) => status.startsWith(RULE_IS_FINE))).toBe(true);
+    expect(rules.parties.map(({ party }) => party)).toEqual([
+      'Acme',
       'Office',
       'InFakt',
       'FlexiSpot',
-      'Acme',
     ]);
-    expect(rules.documents.find(({ type }) => type === 'Act')).toMatchObject({
-      expected: {
-        every: 'month',
-        isOptional: true,
+    expect(rules.awaited).toEqual([
+      {
+        day: '20',
+        isOptional: false,
+        party: 'Acme',
+        type: 'Invoice',
       },
-      isNumbered: true,
-    });
-    expect(rules.documents.find(({ type }) => type === 'Nonresident-Tax')?.expected).toEqual({
-      due: '04-01',
-      every: 'year',
-      isOptional: false,
+      {
+        day: undefined,
+        isOptional: true,
+        party: 'Acme',
+        type: 'Act',
+      },
+    ]);
+    expect(rules.documents.find(({ type }) => type === 'Nonresident-Tax')).toMatchObject({
+      folder: 'Annual',
+      yearly: {
+        due: '04-01',
+        isOptional: false,
+      },
     });
   });
 
-  it('read an empty sheet as no rules, and say nothing of an empty row', () => {
+  it('say where such a document is filed', () => {
     expect(
-      parseRules(
-        [
-          ruleOf({}),
-        ],
-        RESERVED,
-      ),
-    ).toEqual({
+      parse(act, {
+        ...act,
+        Folder: 'Company/Papers',
+      }).statuses,
+    ).toEqual([
+      '✓ filed in Contracts/Acme',
+      '✓ filed in Company/Papers',
+    ]);
+  });
+
+  it('may be none at all', () => {
+    expect(parse({})).toEqual({
       rules: {
-        client: undefined,
+        awaited: [],
         documents: [],
-        vendors: [],
+        parties: [],
       },
       statuses: [
         '',
@@ -77,96 +77,34 @@ describe('the rules of the owner', () => {
     });
   });
 
-  it('read a difference as a person writes it', () => {
-    for (const written of [
-      '-11',
-      '-11%',
-      '−11,0 %',
-    ]) {
-      expect(
-        parseRules(
-          [
-            ruleOf({
-              ...acme,
-              'Difference %': written,
-              Expected: 'Monthly',
-            }),
-          ],
-          RESERVED,
-        ).rules.client?.expectedDiffPct,
-      ).toBe(-11);
-    }
-  });
-
   it.each([
     {
       cells: {
-        Party: 'Acme',
+        ...act,
+        Document: '',
       },
-      status: 'Words are empty',
+      status: 'Document is one short name for files, such as Blue-Door',
     },
     {
       cells: {
-        ...acme,
-        Words: 'A | Acme Ltd',
-      },
-      status: '"A" is too short to tell a document by',
-    },
-    {
-      cells: {
-        Words: 'Acme Ltd',
-      },
-      status: 'Party is one short name for files, such as Blue-Door',
-    },
-    {
-      cells: {
-        ...acme,
+        ...act,
         Party: 'Acme Ltd',
       },
       status: 'Party is one short name for files, such as Blue-Door',
     },
     {
       cells: {
-        ...acme,
-        Expected: 'yearly by 1 April',
+        ...act,
+        'Must contain': 'ab, ACT OF WORK',
       },
-      status: 'Expected of a party is "monthly", for the client invoiced every month',
-    },
-    {
-      cells: {
-        ...acme,
-        Folder: 'Annual',
-      },
-      status: 'Folder needs a Type',
-    },
-    {
-      cells: {
-        ...acme,
-        'Difference %': 'some',
-        Expected: 'monthly',
-      },
-      status: 'Difference % is a number, such as -11',
+      status: '"ab" is too short to recognise anything by',
     },
     {
       cells: {
         ...act,
-        Type: 'Invoice',
+        'Must contain': '',
       },
-      status: 'Invoice is read by the engine itself',
-    },
-    {
-      cells: {
-        ...act,
-        Type: '_',
-      },
-      status: 'Type is a name such as Act, or Act-# when the documents are numbered',
-    },
-    {
-      cells: {
-        ...act,
-        Type: 'Act-#',
-      },
-      status: '# stands for the number both in Words and in Type, such as "Act No. #" and Act-#',
+      status: 'say in Must contain which words tell this document',
     },
     {
       cells: {
@@ -178,71 +116,92 @@ describe('the rules of the owner', () => {
     {
       cells: {
         ...act,
-        Expected: 'yearly by 41 April',
+        Expected: 'Every year by 41 April',
       },
-      status: 'Expected is "monthly" or "yearly by 1 April", and may end with ", optional"',
+      status: EXPECTED_PROBLEM,
+    },
+    {
+      cells: {
+        ...act,
+        Expected: 'Every month by 31',
+      },
+      status: EXPECTED_PROBLEM,
     },
     {
       cells: {
         ...act,
         Expected: 'sometimes',
       },
-      status: 'Expected is "monthly" or "yearly by 1 April", and may end with ", optional"',
+      status: EXPECTED_PROBLEM,
+    },
+    {
+      cells: {
+        ...invoice,
+        'Must contain': 'Faktura',
+      },
+      status: 'Invoice is recognised by the engine, leave its words and folder empty',
+    },
+    {
+      cells: {
+        ...invoice,
+        Expected: 'Every year by 1 April',
+      },
+      status:
+        'of the documents the engine recognises only an Invoice can be waited for, every month',
+    },
+    {
+      cells: {
+        ...invoice,
+        'Written as': '',
+      },
+      status: 'this row says nothing new: fill in Written as or Expected',
     },
   ])('say what is wrong: $status', ({ cells, status }) => {
-    expect(statusOf(cells)).toBe(status);
+    expect(parse(cells).statuses).toEqual([
+      status,
+    ]);
   });
 
   it('leave a wrong row out and keep the others', () => {
-    const { rules, statuses } = parseRules(
-      [
-        {
-          ...acme,
-          Expected: 'monthly',
-        },
-        {
-          Expected: 'monthly',
-          Party: 'Blue-Door',
-          Words: 'Blue Door',
-        },
-        {
-          ...act,
-          Folder: 'Elsewhere',
-        },
-        act,
-      ].map(ruleOf),
-      RESERVED,
+    const { rules } = parse(
+      {
+        ...act,
+        Folder: 'Elsewhere',
+      },
+      act,
+      {
+        ...invoice,
+        Document: 'Contract',
+      },
     );
 
-    expect(statuses[1]).toBe('only one party can be expected monthly');
-    expect(rules.client?.party).toBe('Acme');
-    expect(rules.vendors).toHaveLength(1);
     expect(rules.documents).toHaveLength(1);
+    expect(rules.parties).toHaveLength(1);
   });
 });
 
-describe('the cells of the Rules sheet', () => {
-  it('are read by their headers, whatever the order of the columns', () => {
+describe('the cells of the sheet', () => {
+  it('are read by their headers, and the row of hints is no rule', () => {
+    expect(ruleRowsOf(SAMPLE_RULE_CELLS)).toEqual([
+      ruleOf({}),
+      ...SAMPLE_RULES,
+    ]);
     expect(
       ruleRowsOf([
         [
           'Party',
-          'Words',
+          'Document',
         ],
         [
           ' Acme ',
-          'Acme Ltd',
-        ],
-        [
-          'Blue-Door',
         ],
       ]),
     ).toEqual([
-      ruleOf(acme),
       ruleOf({
-        Party: 'Blue-Door',
+        Party: 'Acme',
       }),
     ]);
     expect(ruleRowsOf([])).toEqual([]);
+    expect(RULE_HINTS.Document).toContain('Invoice');
   });
 });

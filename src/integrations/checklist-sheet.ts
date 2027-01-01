@@ -66,6 +66,7 @@ const tick = (status: Status): string => {
 
 export interface MonthRow extends MonthRecord {
   readonly expensesFolder: string | undefined;
+  readonly incomeFolder: string | undefined;
 }
 
 const colored =
@@ -84,14 +85,15 @@ const missingMark = (record: MonthRecord, status: DocumentCell['status']): strin
 
 const moneyColumn = (
   { label, status, document }: DocumentCell,
-  value: (record: MonthRecord) => number,
-): Column<MonthRecord> => ({
+  value: (record: MonthRow) => number,
+): Column<MonthRow> => ({
   background: colored(status),
   format: MONEY,
   label,
   value: (record) => {
     const amount = value(record);
-    const link = record.links[document];
+    const isIncome = document === 'invoice' || document === 'received';
+    const link = (isIncome ? record.incomeFolder : undefined) ?? record.links[document];
     if (amount) {
       return linked(link, amount);
     }
@@ -111,7 +113,7 @@ const tickColumn = ({ label, status, document }: DocumentCell): Column<MonthReco
   width: UPP_WIDTH,
 });
 
-const columnsWith = (papersLabel: string): readonly Column<MonthRow>[] => [
+const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>[] => [
   {
     align: Align.Left,
     format: MONTH_FORMAT,
@@ -126,26 +128,31 @@ const columnsWith = (papersLabel: string): readonly Column<MonthRow>[] => [
       label: 'Invoice',
       status: 'invoice',
     },
-    ({ invoiced }) => invoiced,
+    ({ income }) => income.invoiced,
   ),
-  tickColumn({
-    document: 'papers',
-    label: papersLabel,
-    status: 'papers',
-  }),
+  ...(papersLabel === undefined
+    ? []
+    : [
+        tickColumn({
+          document: 'papers',
+          label: papersLabel,
+          status: 'papers',
+        }),
+      ]),
   moneyColumn(
     {
       document: 'received',
       label: 'Received',
       status: 'received',
     },
-    ({ received }) => received,
+    ({ income }) => income.received,
   ),
   {
     background: colored('diff'),
     format: '0.0',
     label: 'Δ %',
-    value: ({ diffPct }) => (diffPct === undefined ? '' : Math.round(diffPct * TENTHS) / TENTHS),
+    value: ({ income: { diffPct } }) =>
+      diffPct === undefined ? '' : Math.round(diffPct * TENTHS) / TENTHS,
     width: NARROW_WIDTH,
   },
   {
@@ -236,10 +243,10 @@ const columnsWith = (papersLabel: string): readonly Column<MonthRow>[] => [
 // months above.
 const TOTALS: Readonly<Record<string, (record: MonthRecord) => number>> = {
   Expenses: ({ expenses }) => expenses.total,
-  Invoice: ({ invoiced }) => invoiced,
+  Invoice: ({ income }) => income.invoiced,
   Offset: ({ offset }) => offset,
   'PIT paid': ({ pitPaid }) => pitPaid,
-  Received: ({ received }) => received,
+  Received: ({ income }) => income.received,
   'ZUS paid': ({ zusPaid }) => zusPaid,
 };
 
@@ -321,10 +328,11 @@ function writeYears(
   return row + years.length + GAP;
 }
 
-// Why: one column shows the owner's own monthly papers, under their name when they are of one type.
-function papersLabelOf(types: readonly string[]): string {
+// Why: one column shows the owner's own monthly papers, under their name when they are of one type, and
+// none is there for an owner who waits for no such paper.
+function papersLabelOf(types: readonly string[]): string | undefined {
   const [only, ...others] = new Set(types);
-  return only !== undefined && others.length === 0 ? only : 'Papers';
+  return others.length === 0 ? only : 'Papers';
 }
 
 export interface Checklist {
@@ -345,7 +353,7 @@ export function writeChecklistSheet(book: Book, checklist: Checklist): void {
     integrity === undefined
       ? 'integrity checked on the 21st'
       : `integrity problems: ${integrity.length}`;
-  const rulesNote = unreadRules > 0 ? `rules to correct: ${unreadRules}   ·   ` : '';
+  const rulesNote = unreadRules > 0 ? `Documents rows to correct: ${unreadRules}   ·   ` : '';
   const sheet = clearSheet(book, {
     name: SheetName.Checklist,
     subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   files to check: ${unchecked}   ·   ${rulesNote}${integrityNote}   ·   ${LEGEND}`,

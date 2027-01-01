@@ -22,6 +22,7 @@ export interface Invoice {
   readonly currency: string | undefined;
   readonly date: string | undefined;
   readonly doubts?: readonly string[];
+  readonly due?: string | undefined;
   readonly number: string | undefined;
   readonly seller: InvoiceParty;
   readonly sort: InvoiceSort;

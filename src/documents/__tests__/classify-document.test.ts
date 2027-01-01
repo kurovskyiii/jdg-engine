@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { buildCatalog } from '../../catalog/build-catalog.ts';
-import {
-  SAMPLE_SETTINGS,
-  SETTINGS_WITHOUT_CLIENT,
-} from '../../settings/__tests__/settings.fixtures.ts';
+import { BARE_SETTINGS, SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import { classifyDocument } from '../classify-document.ts';
 import { Confidence } from '../document-kind.ts';
 import { placeOf } from '../placement.ts';
@@ -85,8 +82,8 @@ describe('classifyDocument', () => {
   });
 
   it('knows no client documents when no client is set', () => {
-    const plain = buildCatalog(SETTINGS_WITHOUT_CLIENT).forms.map(({ form }) => form.id);
+    const plain = buildCatalog(BARE_SETTINGS).forms.map(({ form }) => form.id);
 
-    expect(plain).not.toContain('RULE_Act');
+    expect(plain).not.toContain('OWN_Act');
   });
 });

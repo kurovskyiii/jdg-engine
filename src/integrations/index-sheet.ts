@@ -63,6 +63,7 @@ function rowOf(header: readonly Cell[], values: readonly Cell[], timeZone: strin
     data: readFigures(textOf(cell('data'))),
     date: formatCell(cell('date'), timeZone, 'yyyy-MM-dd'),
     docType: textOf(cell('docType')),
+    due: formatCell(cell('due'), timeZone, 'yyyy-MM-dd'),
     fileId: textOf(cell('fileId')),
     fileName: textOf(cell('fileName')),
     folder: textOf(cell('folder')),
@@ -111,6 +112,7 @@ export function appendIndexRow(
     planned.name,
     planned.status,
     planned.data ? writeFigures(planned.data) : '',
+    planned.due ?? '',
   ]);
 }
 

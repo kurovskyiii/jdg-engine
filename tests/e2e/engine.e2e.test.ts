@@ -49,7 +49,7 @@ describe('the engine from an empty Drive', () => {
       'Checklist',
       'Summary',
       'Adjustments',
-      'Rules',
+      'Documents',
     ]);
     expect(fake.triggers).toEqual([
       'processInbox every 15m',
@@ -74,27 +74,25 @@ describe('the engine from an empty Drive', () => {
   });
 
   it('processInbox reads the rules of the owner and marks the one it cannot', () => {
-    const rules = fake.book()?.getSheetByName('Rules');
-    for (const cells of SAMPLE_RULE_CELLS.slice(1)) {
+    const rules = fake.book()?.getSheetByName('Documents');
+    for (const cells of SAMPLE_RULE_CELLS.slice(2)) {
       rules?.appendRow(cells);
     }
     rules?.appendRow([
-      'Letter of thanks',
-      'Invoice',
+      'Thanks',
       'Acme',
     ]);
 
     fake.run('processInbox');
 
-    const statuses = (fake.sheet('Rules') ?? []).map((row) => row.at(-1));
-    expect(statuses[0]).toBe('Status');
-    expect(new Set(statuses.slice(1, -1))).toEqual(
-      new Set([
-        '✓',
-      ]),
+    const [header, hint, ...statuses] = (fake.sheet('Documents') ?? []).map((row) =>
+      String(row.at(-1)),
     );
-    expect(statuses.at(-1)).toBe('Invoice is read by the engine itself');
-    expect(fake.sheet('Checklist')?.[1]?.[0]).toContain('rules to correct: 1');
+    expect(header).toBe('Status');
+    expect(hint).toContain('Filled in by the engine');
+    expect(statuses.slice(0, -1).every((status) => status.startsWith('✓'))).toBe(true);
+    expect(statuses.at(-1)).toBe('say in Must contain which words tell this document');
+    expect(fake.sheet('Checklist')?.[1]?.[0]).toContain('Documents rows to correct: 1');
   });
 
   it('processInbox files the documents and indexes them', () => {
@@ -293,10 +291,13 @@ describe('the engine from an empty Drive', () => {
 
     expect(fake.placedFiles()).toContain('JDG/_Unsorted/scan.pdf');
 
-    fake.book()?.getSheetByName('Rules')?.appendRow([
-      'Polisa; Blue Umbrella',
+    fake.book()?.getSheetByName('Documents')?.appendRow([
       'Policy',
       'Umbrella',
+      '',
+      'Polisa + Blue Umbrella',
+      '',
+      '',
       'Company/Insurance',
     ]);
     fake.run('processInbox');

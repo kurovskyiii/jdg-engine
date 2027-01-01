@@ -22,7 +22,7 @@ describe('the engine on the real Index', () => {
   const rules = readJsonFixture<Value[][]>('rules.json');
   const book: Book = {
     ...readJsonFixture<Book>('book.json'),
-    Rules: rules,
+    Documents: rules,
   };
   const corpus = readJsonFixture<CorpusFile[]>('corpus.json');
   const recorded = readJsonFixture<Readonly<Record<string, unknown>>>('engine.json');
@@ -42,7 +42,7 @@ describe('the engine on the real Index', () => {
         'Index',
         'Adjustments',
         'Log',
-        'Rules',
+        'Documents',
       ].map((name) => [
         name,
         structuredClone(book[name] ?? []),
@@ -129,7 +129,7 @@ describe('the engine on the real Index', () => {
           Log: [
             book.Log?.[0] ?? [],
           ],
-          Rules: structuredClone(rules),
+          Documents: structuredClone(rules),
         },
         now: '2026-12-07T14:00:00+01:00',
       });

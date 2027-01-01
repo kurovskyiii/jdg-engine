@@ -1,6 +1,7 @@
 import { Certainty } from '../documents/document-kind.ts';
 import {
   checkIsDateAmbiguous,
+  readDueDate,
   readInvoiceNumber,
   readInvoiceTotal,
   readIssueDate,
@@ -49,6 +50,7 @@ export const labelledInvoiceReader = (owner: Owner): InvoiceReader => ({
               'day and month of the date may be swapped',
             ]
           : [],
+      due: readDueDate(text),
       number: readInvoiceNumber(text),
       seller: {
         name: readParty(text, Role.Seller, owner) ?? readUnlabelledSeller(text),

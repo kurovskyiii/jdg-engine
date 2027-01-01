@@ -10,6 +10,7 @@ import type { SharedForm } from '../../documents/document-kind.ts';
 import { Certainty } from '../../documents/document-kind.ts';
 import { draGroup } from '../../documents/group-key.ts';
 import { placeInFolder } from '../../documents/placement.ts';
+import { readDueDate } from '../../reading/invoice-labels.ts';
 import { partyBlock, Role, readParty } from '../../reading/read-party.ts';
 import type { Owner, Settings } from '../../settings/settings.ts';
 import { parseMoney } from '../../text/parse-money.ts';
@@ -63,6 +64,7 @@ const bilingualInvoice = (owner: Owner): InvoiceReader => ({
       date: findDate(text, [
         DatePattern.yearMonthDay,
       ]),
+      due: readDueDate(text),
       number: /Nr\/No\.? ([0-9]+\/[0-9]+\/20\d\d)/.exec(text)?.[1],
       seller: {
         name: readParty(text, Role.Seller, owner),

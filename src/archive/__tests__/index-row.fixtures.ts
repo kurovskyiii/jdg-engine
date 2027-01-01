@@ -6,6 +6,7 @@ export const rowOf = (fields: Partial<IndexRow>): IndexRow => ({
   data: undefined,
   date: '',
   docType: '',
+  due: '',
   fileId: '',
   fileName: 'file.pdf',
   folder: '',
@@ -26,7 +27,7 @@ export const FEBRUARY: readonly IndexRow[] = [
     party: 'Acme',
   }),
   rowOf({
-    amount: 9000,
+    amount: 10_000,
     date: '2026-02-15',
     docType: 'Payment',
     folder: 'Periods/2026/02/Income',

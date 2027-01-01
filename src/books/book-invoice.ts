@@ -23,24 +23,12 @@ const checkIsSale = ({ seller }: Invoice, { nip, surname }: Owner): boolean =>
     ? new RegExp(surname, 'i').test(`${seller.name ?? ''} ${seller.text}`)
     : seller.nip === nip;
 
-function findParty(invoice: Invoice, isSale: boolean, { client, vendors }: Profile): string {
+function findParty(invoice: Invoice, isSale: boolean, { parties }: Profile): string {
   const { buyer, seller, text } = invoice;
   const { name, text: block } = isSale ? buyer : seller;
-  const [named] =
-    isSale && client
-      ? [
-          findCounterparty(
-            [
-              client,
-            ],
-            text,
-          ),
-        ]
-      : [];
   return (
-    named ??
-    findCounterparty(vendors, `${name ?? ''} ${block}`) ??
-    (name === undefined ? findCounterparty(vendors, text) : partyName(name)) ??
+    findCounterparty(parties, `${name ?? ''} ${block}`) ??
+    (name === undefined ? findCounterparty(parties, text) : partyName(name)) ??
     UNKNOWN_PARTY
   );
 }
@@ -64,7 +52,7 @@ function doubtsOf({ buyer, doubts = [], seller, sort }: Invoice, { nip }: Owner)
 }
 
 export function bookInvoice(invoice: Invoice, settings: Profile): Extraction {
-  const { amount, currency, date, number, sort } = invoice;
+  const { amount, currency, date, due, number, sort } = invoice;
   const isSale = checkIsSale(invoice, settings.owner);
   return {
     amount,
@@ -72,6 +60,7 @@ export function bookInvoice(invoice: Invoice, settings: Profile): Extraction {
     date,
     docType: TYPES[sort],
     doubts: doubtsOf(invoice, settings.owner),
+    due,
     number,
     party: findParty(invoice, isSale, settings),
     section: isSale ? Section.Income : Section.Expenses,

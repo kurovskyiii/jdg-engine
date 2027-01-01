@@ -4,6 +4,7 @@ export type Value = unknown;
 
 const ALPHABET_START = 64;
 const ALPHABET = 26;
+const MAX_ROWS = 1000;
 
 const columnNumber = (letters: string): number =>
   [
@@ -78,6 +79,10 @@ export class FakeSheet {
       const filled = row.findLastIndex((value) => !isBlank(value)) + 1;
       return Math.max(last, filled);
     }, 0);
+  }
+
+  getMaxRows(): number {
+    return MAX_ROWS;
   }
 
   getLastRow(): number {

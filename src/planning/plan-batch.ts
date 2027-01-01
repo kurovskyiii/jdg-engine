@@ -34,6 +34,7 @@ const toPlannedFile = (entry: WorkEntry): PlannedFile => ({
   data: entry.data,
   date: entry.date,
   docType: entry.docType,
+  due: entry.due,
   ext: entry.ext,
   fileName: entry.fileName,
   folder: entry.folder,

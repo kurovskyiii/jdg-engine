@@ -66,7 +66,7 @@ describe('planBatch', () => {
     ],
     [
       'expenseInvoice',
-      'Periods/2026/01/Expenses/2026-01-05_InFakt_Invoice_15-01-2026.pdf',
+      'Periods/2026/01/Expenses/2026-01-05_InFakt_Invoice.pdf',
     ],
     [
       'clientPayment',
@@ -246,7 +246,7 @@ describe('planBatch', () => {
     expect(matched?.notes).toEqual([
       'payee matched by amount to Acme invoice',
     ]);
-    expect(unmatched?.party).toBe('Unknown');
+    expect(unmatched?.party).toBe('SOME-BANK');
   });
 
   it('pairs a confirmation with the declaration of its group and the group date', () => {

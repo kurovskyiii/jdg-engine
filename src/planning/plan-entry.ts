@@ -49,6 +49,7 @@ export interface FiledFields {
   data: Figures | undefined;
   date: string | undefined;
   docType: string | undefined;
+  due: string | undefined;
   group: string | undefined;
   number: string | undefined;
   party: string | undefined;

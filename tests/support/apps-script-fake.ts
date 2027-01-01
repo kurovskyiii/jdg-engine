@@ -305,6 +305,14 @@ export class AppsScriptFake {
         file.bookId = book.id;
         return book;
       },
+      newDataValidation: () => {
+        const rule = {
+          build: () => rule,
+          requireValueInList: () => rule,
+          setAllowInvalid: () => rule,
+        };
+        return rule;
+      },
       newRichTextValue: () => {
         const value = {
           build: () => value,
