@@ -19,13 +19,19 @@ export enum Need {
 }
 
 export const UNKNOWN_PARTY = 'Unknown';
+export const BOOKS_CURRENCY = 'PLN';
 
 export interface FormInput {
   readonly ext: string;
   readonly isScan?: boolean;
-  readonly name: string;
   readonly text: string;
   readonly tight: string;
+}
+
+// Why: a card paid abroad is charged in zloty, while the invoice names the price in its own currency.
+export interface Price {
+  readonly amount: number;
+  readonly currency: string;
 }
 
 export interface Extraction {
@@ -39,6 +45,7 @@ export interface Extraction {
   readonly key?: string | undefined;
   readonly notes?: readonly string[];
   readonly number?: string | undefined;
+  readonly original?: Price | undefined;
   readonly party?: string | undefined;
   readonly period?: string | undefined;
   readonly section?: Section | undefined;
@@ -77,6 +84,7 @@ export interface Classification {
   readonly kind: DocumentKind;
   notes: string[];
   number: string | undefined;
+  readonly original: Price | undefined;
   party: string | undefined;
   period: string | undefined;
   section: Section | undefined;
@@ -100,6 +108,12 @@ export interface DocumentForm {
   readonly isSecondary?: boolean;
   readonly place?: (found: Placement) => string;
   readonly when: Condition;
+}
+
+// Why: one confirmation of a bank may be a payment of any kind and one invoice a sale or a purchase,
+// so a shared form reads first and what it read tells the kind.
+export interface SharedForm extends DocumentForm {
+  readonly extract: (input: FormInput) => Extraction;
 }
 
 export enum Money {

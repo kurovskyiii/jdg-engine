@@ -74,6 +74,7 @@ describe('knowArchive', () => {
     expect(known.invoices).toEqual([
       {
         amount: 10,
+        currency: 'PLN',
         date: '2026-01-02',
         party: 'Acme',
       },

@@ -4,7 +4,7 @@ import { checkHasVariant, Variant } from '../archive/variant.ts';
 import { monthOf } from '../calendar/month.ts';
 import { checkCounts } from '../documents/accounting.ts';
 import type { Catalog } from '../documents/catalog.ts';
-import { Money, UNKNOWN_PARTY } from '../documents/document-kind.ts';
+import { BOOKS_CURRENCY, Money, UNKNOWN_PARTY } from '../documents/document-kind.ts';
 import { roundToCents } from '../text/parse-money.ts';
 
 const CENT = 0.01;
@@ -42,12 +42,21 @@ const checkIsNear = (payment: IndexRow, invoice: IndexRow): boolean =>
 const checkIsSameParty = (payment: IndexRow, invoice: IndexRow): boolean =>
   payment.party === invoice.party;
 
+const checkIsForeign = ({ currency }: IndexRow): boolean =>
+  currency !== '' && currency !== BOOKS_CURRENCY;
+
 const TESTS: readonly ((payment: IndexRow, invoice: IndexRow) => boolean)[] = [
   (payment, invoice) =>
-    checkIsSameParty(payment, invoice) && Math.abs(sumOf(payment) - sumOf(invoice)) < CENT,
+    checkIsSameParty(payment, invoice) &&
+    payment.currency === invoice.currency &&
+    Math.abs(sumOf(payment) - sumOf(invoice)) < CENT,
   // Why: a card or a payment service hides who was paid, and the amount still tells.
   (payment, invoice) =>
     payment.party === UNKNOWN_PARTY && Math.abs(sumOf(payment) - sumOf(invoice)) < CENT,
+  // Why: a price in another currency never equals the zloty charged for it, so such an invoice belongs
+  // to the nearest payment to its seller.
+  (payment, invoice) =>
+    checkIsSameParty(payment, invoice) && checkIsForeign(invoice) && !checkIsForeign(payment),
   // Why: some layouts hide the total, and such an invoice belongs to the nearest payment left.
   (payment, invoice) => checkIsSameParty(payment, invoice) && !invoice.amount,
 ];

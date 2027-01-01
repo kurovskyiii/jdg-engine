@@ -63,6 +63,7 @@ describe('the real archive', () => {
         ? [
             {
               amount: Number(row.amount),
+              currency: undefined,
               date: row.date,
               party: row.new.split('/').pop()?.split('_')[1] ?? '',
             },

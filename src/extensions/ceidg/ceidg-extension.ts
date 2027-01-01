@@ -1,13 +1,14 @@
-import { ArchiveRoot } from '../archive/archive-layout.ts';
-import { Variant } from '../archive/variant.ts';
-import { findDate } from '../calendar/iso-date.ts';
-import type { DocumentKind } from '../documents/document-kind.ts';
-import { dateGroup } from '../documents/group-key.ts';
-import { placeInFolder } from '../documents/placement.ts';
+import { ArchiveRoot } from '../../archive/archive-layout.ts';
+import { Variant } from '../../archive/variant.ts';
+import type { Extension } from '../../books/extension.ts';
+import { findDate } from '../../calendar/iso-date.ts';
+import type { DocumentKind } from '../../documents/document-kind.ts';
+import { dateGroup } from '../../documents/group-key.ts';
+import { placeInFolder } from '../../documents/placement.ts';
 
 const COMPANY_CEIDG = `${ArchiveRoot.Company}/CEIDG`;
 
-export const ceidgKinds: readonly DocumentKind[] = [
+const ceidgKinds: readonly DocumentKind[] = [
   {
     forms: [
       {
@@ -106,3 +107,8 @@ export const ceidgKinds: readonly DocumentKind[] = [
     ],
   },
 ];
+
+export const ceidgExtension: Extension = {
+  kinds: ceidgKinds,
+  name: 'CEIDG',
+};

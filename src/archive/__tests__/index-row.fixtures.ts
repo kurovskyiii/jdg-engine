@@ -2,6 +2,7 @@ import type { IndexRow } from '../index-row.ts';
 
 export const rowOf = (fields: Partial<IndexRow>): IndexRow => ({
   amount: undefined,
+  currency: 'PLN',
   data: undefined,
   date: '',
   docType: '',

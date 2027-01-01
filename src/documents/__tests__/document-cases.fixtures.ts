@@ -422,7 +422,7 @@ const TAX: readonly Case[] = [
       amount: 1000,
       folder: 'Periods/2026/01/PIT',
       period: '2026-01',
-      rule: 'PUBLIC_PAYMENT_US',
+      rule: 'LABELLED_TRANSFER',
     },
   ],
   [
@@ -433,7 +433,7 @@ const TAX: readonly Case[] = [
     },
     {
       period: '2026-02',
-      rule: 'PUBLIC_PAYMENT_US',
+      rule: 'LABELLED_TRANSFER',
     },
   ],
   [
@@ -741,7 +741,7 @@ const INVOICES: readonly Case[] = [
     'a client invoice',
     {
       ext: 'pdf',
-      text: 'Faktura/Invoice Nr/No. 1/01/2026 Data wystawienia 2026-01-02 Nabywca Acme Ltd London Razem do zapłaty 10 000,00 PLN',
+      text: 'Faktura/Invoice Nr/No. 1/01/2026 Data wystawienia 2026-01-02 Sprzedawca/Seller JAN KOWALSKI Nabywca/Buyer Acme Ltd London Razem do zapłaty 10 000,00 PLN',
     },
     {
       amount: 10_000,
@@ -793,7 +793,7 @@ const INVOICES: readonly Case[] = [
       notes: [],
       number: 'FS-1234/26/AB1/12',
       party: 'ZOLTY-SKLEP',
-      rule: 'EXPENSE_INVOICE',
+      rule: 'KSEF_PDF',
     },
   ],
   [
@@ -829,7 +829,7 @@ const INVOICES: readonly Case[] = [
     },
   ],
   [
-    'an invoice whose columns run together, so its seller cannot be told',
+    'an invoice whose two columns run together',
     {
       ext: 'pdf',
       fallbackDate: '2026-12-22',
@@ -838,20 +838,19 @@ const INVOICES: readonly Case[] = [
     {
       notes: [
         'date from file metadata',
-        'vendor not recognised',
       ],
-      party: 'Unknown',
+      party: 'Blue-Door',
     },
   ],
   [
-    'an invoice in the FlexiSpot layout',
+    'an invoice whose row of values stands apart from the row of their labels',
     {
       ext: 'pdf',
-      text: 'Flexispot FAKTURA 26PLSO007178 2026-11-20 2026-11-21 2026-11-23 Nabywca KOWALSKI',
+      text: 'FAKTURA 26ABCD001234 60000001 2026-11-20 15:17:01 2026-11-21 14:47:20 2026-11-23 14:47:21 Numer faktury Numer zamówienia Data zamówienia Data dostawy Data faktury Adres faktury: Jan KOWALSKI Kwota całkowita 759,00 zł Flexispot GmbH, Köln',
     },
     {
       date: '2026-11-23',
-      number: '26PLSO007178',
+      number: '26ABCD001234',
       party: 'FlexiSpot',
     },
   ],
@@ -866,7 +865,6 @@ const INVOICES: readonly Case[] = [
       docType: 'Proforma',
       notes: [
         'date from file metadata',
-        'vendor not recognised',
       ],
       party: 'Unknown',
     },
@@ -962,7 +960,7 @@ const PAYMENTS: readonly Case[] = [
     'a statement item for ZUS',
     {
       ext: 'pdf',
-      text: 'Print-out date Transaction date -500,00 PLN 2026-03-15 RACHUNEK ZUS',
+      text: 'Print-out date Transaction date PRZELEW NA RACHUNEK ZUS -500,00 PLN 2026-03-15 From account: 1 JAN KOWALSKI To account: 2 Zakład Ubezpieczeń Społecznych Reference: ZUS',
     },
     {
       amount: -500,
@@ -976,7 +974,7 @@ const PAYMENTS: readonly Case[] = [
     'a statement item for the tax office',
     {
       ext: 'pdf',
-      text: 'Print-out date Transaction date -961,00 PLN 2026-03-15 Urząd Skarbowy',
+      text: 'Print-out date Transaction date -961,00 PLN 2026-03-15 From account: 1 JAN KOWALSKI To account: 2 Urząd Skarbowy Reference: PIT',
     },
     {
       party: 'US',
@@ -987,7 +985,7 @@ const PAYMENTS: readonly Case[] = [
     'a statement item from the client',
     {
       ext: 'pdf',
-      text: 'Print-out date Transaction date 9 000,00 PLN 2026-03-15 Acme Ltd to JAN KOWALSKI',
+      text: 'Print-out date Transaction date 9 000,00 PLN 2026-03-15 From account: 1 Acme Ltd To account: 2 JAN KOWALSKI Reference: 1',
     },
     {
       party: 'Acme',

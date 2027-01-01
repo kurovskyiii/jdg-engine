@@ -234,6 +234,7 @@ describe('planBatch', () => {
         invoices: [
           {
             amount: 5,
+            currency: 'PLN',
             date: '2026-01-01',
             party: 'Office',
           },
@@ -493,5 +494,21 @@ describe('checkIsSameGroupName', () => {
     );
 
     expect(file?.path).toBe('Contracts/Acme/Addenda/2026-02-03_Acme_Addendum-01.pdf');
+  });
+
+  it('names the payee of a card payment by the price in the currency of its invoice', () => {
+    const [invoice, payment] = plan([
+      documentOf({
+        id: 'a',
+        text: 'Invoice number ABC-1 Date of issue January 9, 2026 Cloud Tools Inc Bill to Jan Kowalski Total $20.00',
+      }),
+      documentOf({
+        id: 'b',
+        text: 'Transaction details Recipient information name and surname: CLOUDTOOLS.COM account number: 1 Sender information name and surname: JAN KOWALSKI account number: 2 reference: CARD 20.00 USD CLOUDTOOLS.COM amount: -81,40 PLN transaction date: 10.01.2026 r.',
+      }),
+    ]);
+
+    expect(invoice?.party).toBe('Cloud-Tools');
+    expect(payment?.party).toBe('Cloud-Tools');
   });
 });

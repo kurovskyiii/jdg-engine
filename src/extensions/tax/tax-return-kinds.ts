@@ -1,15 +1,15 @@
-import { Variant } from '../archive/variant.ts';
-import { findDate } from '../calendar/iso-date.ts';
-import { yearOf } from '../calendar/month.ts';
-import { DocType } from '../documents/doc-type.ts';
+import { Variant } from '../../archive/variant.ts';
+import { findDate } from '../../calendar/iso-date.ts';
+import { yearOf } from '../../calendar/month.ts';
+import { DocType } from '../../documents/doc-type.ts';
 import type {
   Classification,
   DocumentKind,
   Extraction,
   FormInput,
-} from '../documents/document-kind.ts';
-import { Importance, Need } from '../documents/document-kind.ts';
-import { placeInYear } from '../documents/placement.ts';
+} from '../../documents/document-kind.ts';
+import { Importance, Need } from '../../documents/document-kind.ts';
+import { placeInYear } from '../../documents/placement.ts';
 
 // Why: the form prints each digit of the year in its own box, "2 0 2 6", while the XML and some
 // programs write it whole; longer runs of boxed digits are a NIP or a PESEL.

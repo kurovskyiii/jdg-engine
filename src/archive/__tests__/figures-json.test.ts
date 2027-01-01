@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import { parseDraFigures } from '../../documents/reading/parse-dra-figures.ts';
-import { parsePit5Figures } from '../../documents/reading/parse-pit5-figures.ts';
+import { parsePit5Figures } from '../../extensions/tax/parse-pit5-figures.ts';
+import { parseDraFigures } from '../../extensions/zus/parse-dra-figures.ts';
 import { readFigures, writeFigures } from '../figures-json.ts';
 
 describe('figures in the Index', () => {

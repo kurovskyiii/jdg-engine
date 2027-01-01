@@ -2,6 +2,7 @@ import type { Figures } from './figures.ts';
 
 export interface IndexRow {
   readonly amount: number | undefined;
+  readonly currency: string;
   readonly data: Figures | undefined;
   readonly date: string;
   readonly docType: string;

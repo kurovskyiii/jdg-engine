@@ -1,13 +1,13 @@
-import { ArchiveRoot } from '../archive/archive-layout.ts';
-import { Variant } from '../archive/variant.ts';
-import { DatePattern, findDate } from '../calendar/iso-date.ts';
-import type { DocumentForm, DocumentKind } from '../documents/document-kind.ts';
-import { Need } from '../documents/document-kind.ts';
-import { dateGroup } from '../documents/group-key.ts';
-import { placeInFolder, placeInYear } from '../documents/placement.ts';
-import { findLetterDate } from '../documents/reading/letter-date.ts';
-import type { Owner } from '../settings/settings.ts';
-import { parseMoney } from '../text/parse-money.ts';
+import { ArchiveRoot } from '../../archive/archive-layout.ts';
+import { Variant } from '../../archive/variant.ts';
+import { DatePattern, findDate } from '../../calendar/iso-date.ts';
+import type { DocumentForm, DocumentKind } from '../../documents/document-kind.ts';
+import { Need } from '../../documents/document-kind.ts';
+import { dateGroup } from '../../documents/group-key.ts';
+import { placeInFolder, placeInYear } from '../../documents/placement.ts';
+import { findLetterDate } from '../../reading/letter-date.ts';
+import type { Owner } from '../../settings/settings.ts';
+import { parseMoney } from '../../text/parse-money.ts';
 
 const COMPANY_ZUS = `${ArchiveRoot.Company}/ZUS`;
 

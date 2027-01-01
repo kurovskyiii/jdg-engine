@@ -35,11 +35,14 @@ function monthOfGroups(groups: Readonly<Record<string, string | undefined>>): nu
 const DATE_FORMATS: readonly string[] = [
   String.raw`(?<y>20\d\d)[-.](?<m>\d\d)[-.](?<d>\d\d)`,
   String.raw`(?<d>\d{1,2})[.\-/](?<m>\d{1,2})[.\-/](?<y>20\d\d)`,
-  String.raw`(?<d>\d{1,2}) (?<mn>\p{L}+) (?<y>20\d\d)`,
+  String.raw`(?<d>\d{1,2})\.? (?<mn>\p{L}+)\.?,? (?<y>20\d\d)`,
+  String.raw`(?<mn>\p{L}{3,9})\.? (?<d>\d{1,2})(?:st|nd|rd|th)?,? (?<y>20\d\d)`,
+  String.raw`(?<m>\d{1,2})\/(?<d>\d{1,2})\/(?<y>20\d\d)`,
 ];
 
 // Why: an office or a program writes the date after a label its own way ("2027-01-05", "5.01.2027",
-// "5 stycznia 2027"), so the label tells which date it is and any of the forms may follow it.
+// "5 stycznia 2027", "January 5, 2027"), so the label tells which date it is and any of the forms may
+// follow it; the American order of digits comes last, for a day past the 12th.
 export const datesAfter = (label: string, flags = 'iu'): RegExp[] =>
   DATE_FORMATS.map((format) => new RegExp(label + format, flags));
 

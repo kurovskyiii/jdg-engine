@@ -1,15 +1,15 @@
-import { ArchiveRoot } from '../archive/archive-layout.ts';
-import { Section } from '../archive/section.ts';
-import { DatePattern, findDate } from '../calendar/iso-date.ts';
-import { yearOf } from '../calendar/month.ts';
-import { checkIsPolishMonthName, yearMonth } from '../calendar/month-names.ts';
-import { DocType } from '../documents/doc-type.ts';
-import type { DocumentKind } from '../documents/document-kind.ts';
-import { Importance, Money, Need } from '../documents/document-kind.ts';
-import { placeInFolder, placeInPeriod, placeInYear } from '../documents/placement.ts';
-import { findLetterDate } from '../documents/reading/letter-date.ts';
-import { parsePit5Figures } from '../documents/reading/parse-pit5-figures.ts';
-import { parseMoney } from '../text/parse-money.ts';
+import { ArchiveRoot } from '../../archive/archive-layout.ts';
+import { Section } from '../../archive/section.ts';
+import { DatePattern, findDate } from '../../calendar/iso-date.ts';
+import { yearOf } from '../../calendar/month.ts';
+import { checkIsPolishMonthName, yearMonth } from '../../calendar/month-names.ts';
+import { DocType } from '../../documents/doc-type.ts';
+import type { DocumentKind } from '../../documents/document-kind.ts';
+import { Importance, Money, Need } from '../../documents/document-kind.ts';
+import { placeInFolder, placeInPeriod, placeInYear } from '../../documents/placement.ts';
+import { findLetterDate } from '../../reading/letter-date.ts';
+import { parseMoney } from '../../text/parse-money.ts';
+import { parsePit5Figures } from './parse-pit5-figures.ts';
 import { taxReturnKinds } from './tax-return-kinds.ts';
 
 const COMPANY_TAX = `${ArchiveRoot.Company}/Tax`;

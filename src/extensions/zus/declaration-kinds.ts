@@ -1,15 +1,13 @@
-import { FolderPath } from '../archive/archive-layout.ts';
-import { Section } from '../archive/section.ts';
-import { Variant } from '../archive/variant.ts';
-import { DatePattern, findDate } from '../calendar/iso-date.ts';
-import { DocType } from '../documents/doc-type.ts';
-import type { DocumentForm, DocumentKind } from '../documents/document-kind.ts';
-import { Importance, Money, Need } from '../documents/document-kind.ts';
-import { draGroup } from '../documents/group-key.ts';
-import { placeInFolder, placeInPeriod } from '../documents/placement.ts';
-import { DRA_TOTAL, parseDraFigures } from '../documents/reading/parse-dra-figures.ts';
-import type { Owner } from '../settings/settings.ts';
-import { DUE_DAY } from './due-day.ts';
+import { Section } from '../../archive/section.ts';
+import { Variant } from '../../archive/variant.ts';
+import { DUE_DAY } from '../../books/due-day.ts';
+import { DatePattern, findDate } from '../../calendar/iso-date.ts';
+import { DocType } from '../../documents/doc-type.ts';
+import type { DocumentForm, DocumentKind } from '../../documents/document-kind.ts';
+import { Importance, Money, Need } from '../../documents/document-kind.ts';
+import { draGroup } from '../../documents/group-key.ts';
+import { placeInPeriod } from '../../documents/placement.ts';
+import { DRA_TOTAL, parseDraFigures } from './parse-dra-figures.ts';
 
 const ORIGINAL = '01';
 
@@ -86,29 +84,6 @@ const keduXml: DocumentForm = {
   },
 };
 
-const infaktCopy = (owner: Owner): DocumentForm => ({
-  extensions: [
-    'pdf',
-  ],
-  extract: ({ text }) => {
-    const id = /^6 (\d\d) (\d\d)(20\d\d)/.exec(text);
-    return {
-      key: id?.[1],
-      period: id ? `${id[3]}-${id[2]}` : undefined,
-      variant: Variant.InFaktCopy,
-    };
-  },
-  group: draGroup,
-  id: 'ZUS_DRA_INFAKT_COPY',
-  isSecondary: true,
-  place: placeInFolder(FolderPath.Duplicates),
-  when: {
-    all: [
-      new RegExp(String.raw`^6 01 \d{6} ${owner.nip}`),
-    ],
-  },
-});
-
 const printout: DocumentForm = {
   extensions: [
     'pdf',
@@ -132,7 +107,7 @@ const printout: DocumentForm = {
   },
 };
 
-export const zusDeclarationKinds = (owner: Owner): readonly DocumentKind[] => [
+export const zusDeclarationKinds: readonly DocumentKind[] = [
   {
     accounting: {
       ledger: Section.Zus,
@@ -145,7 +120,6 @@ export const zusDeclarationKinds = (owner: Owner): readonly DocumentKind[] => [
     forms: [
       confirmation,
       keduXml,
-      infaktCopy(owner),
       printout,
     ],
     monthly: {

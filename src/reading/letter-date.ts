@@ -1,4 +1,4 @@
-import { datesAfter, findDate } from '../../calendar/iso-date.ts';
+import { datesAfter, findDate } from '../calendar/iso-date.ts';
 
 // Why: an office heads its letter with its own city and the date, so a comma after a city marks the
 // date of the letter wherever the office or its addressee is; a scan may lose the comma, which is

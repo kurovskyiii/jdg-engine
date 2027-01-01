@@ -1,13 +1,13 @@
-import { Section } from '../archive/section.ts';
-import { Variant } from '../archive/variant.ts';
-import { DatePattern, findDate } from '../calendar/iso-date.ts';
-import { yearMonth } from '../calendar/month-names.ts';
-import { DocType } from '../documents/doc-type.ts';
-import type { DocumentKind, FormInput } from '../documents/document-kind.ts';
-import { Need } from '../documents/document-kind.ts';
-import { dateGroup } from '../documents/group-key.ts';
-import { placeInPeriod } from '../documents/placement.ts';
-import { findLetterDate } from '../documents/reading/letter-date.ts';
+import { Section } from '../../archive/section.ts';
+import { Variant } from '../../archive/variant.ts';
+import { DatePattern, findDate } from '../../calendar/iso-date.ts';
+import { yearMonth } from '../../calendar/month-names.ts';
+import { DocType } from '../../documents/doc-type.ts';
+import type { DocumentKind, FormInput } from '../../documents/document-kind.ts';
+import { Need } from '../../documents/document-kind.ts';
+import { dateGroup } from '../../documents/group-key.ts';
+import { placeInPeriod } from '../../documents/placement.ts';
+import { findLetterDate } from '../../reading/letter-date.ts';
 
 function holidayMonth(text: string): string | undefined {
   const groups = /sk[lł]adek za (?<mn>[a-ząćęłńóśźż]+) (?<y>20\d\d)/i.exec(text)?.groups;

@@ -1,32 +1,30 @@
 import type { Section } from '../archive/section.ts';
 import { readPeriodFolder } from '../archive/section.ts';
 import { baseTypeOf } from './doc-type.ts';
-import type { DocumentForm, DocumentKind } from './document-kind.ts';
+import type { DocumentForm, DocumentKind, SharedForm } from './document-kind.ts';
 import { Certainty } from './document-kind.ts';
 
 export interface KnownForm {
   readonly form: DocumentForm;
-  readonly kind: DocumentKind;
+  // Why: a shared form has no kind until it has read a document.
+  readonly kind: DocumentKind | undefined;
 }
 
-interface FiledDocument {
-  readonly docType: string;
-  readonly folder: string;
+export interface CatalogParts {
+  readonly kinds: readonly DocumentKind[];
+  readonly shared: readonly SharedForm[];
 }
 
-export interface Catalog {
+export interface Catalog extends CatalogParts {
   readonly forms: readonly KnownForm[];
   // Why: a type two sections share, such as a payment, is told by the folder it is filed in.
-  kindOf(document: FiledDocument): DocumentKind | undefined;
-  readonly kinds: readonly DocumentKind[];
+  kindOf(document: { readonly docType: string; readonly folder: string }): DocumentKind | undefined;
+  kindOfType(docType: string, section: Section | undefined): DocumentKind | undefined;
 }
 
 const certaintyOf = ({ form }: KnownForm): Certainty => form.certainty ?? Certainty.Exact;
 
-const checkIsOfSection = ({ section }: DocumentKind, filed: Section | undefined): boolean =>
-  section === undefined || section === filed;
-
-export function createCatalog(kinds: readonly DocumentKind[]): Catalog {
+export function createCatalog({ kinds, shared }: CatalogParts): Catalog {
   const byType = new Map<string, DocumentKind[]>();
   for (const kind of kinds) {
     for (const type of kind.types) {
@@ -36,22 +34,29 @@ export function createCatalog(kinds: readonly DocumentKind[]): Catalog {
       ]);
     }
   }
+  const forms: KnownForm[] = [
+    ...kinds.flatMap((kind) =>
+      kind.forms.map((form) => ({
+        form,
+        kind,
+      })),
+    ),
+    ...shared.map((form) => ({
+      form,
+      kind: undefined,
+    })),
+  ];
+  const kindOfType: Catalog['kindOfType'] = (docType, section) => {
+    const candidates = byType.get(baseTypeOf(docType)) ?? [];
+    return candidates.length === 1
+      ? candidates[0]
+      : candidates.find((kind) => kind.section === undefined || kind.section === section);
+  };
   return {
-    forms: kinds
-      .flatMap((kind) =>
-        kind.forms.map((form) => ({
-          form,
-          kind,
-        })),
-      )
-      .sort((one, other) => certaintyOf(one) - certaintyOf(other)),
-    kindOf({ docType, folder }) {
-      const candidates = byType.get(baseTypeOf(docType)) ?? [];
-      const section = readPeriodFolder(folder)?.section;
-      return candidates.length === 1
-        ? candidates[0]
-        : candidates.find((kind) => checkIsOfSection(kind, section));
-    },
+    forms: forms.sort((one, other) => certaintyOf(one) - certaintyOf(other)),
+    kindOf: ({ docType, folder }) => kindOfType(docType, readPeriodFolder(folder)?.section),
+    kindOfType,
     kinds,
+    shared,
   };
 }

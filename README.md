@@ -38,20 +38,26 @@ Recognised documents:
   the mikrorachunek podatkowy are built the same way for everyone. The period is the one the tax transfer names, or the
   declaration of the same amount that is still unpaid, or the month before.
 - **Printouts** of PIT-5 calculations and KPiR.
-- **Other documents**: bank confirmations, client contract documents, invoices outside KSeF, vendor contracts, terms and
-  privacy policies.
+- **Other invoices and payments** of any seller and any bank, in Polish, English or German, in złoty or another currency;
+  a transfer between the owner's own accounts is filed and counts for nothing.
+- **Contracts**: client contract documents, vendor contracts, terms and privacy policies.
 
-The catalogue in [`src/catalog`](src/catalog) holds one entry per kind of document, and nothing else in the engine knows
-what a kind means. An entry says:
+The engine is a core with extensions. The core keeps the books and knows no bank, program or office: it says what a sale,
+a purchase, a payment, a refund or a proforma means, and reads any invoice and any transfer by the labels in common use.
+Everything that has a form of its own is an extension in [`src/extensions`](src/extensions), and
+[`build-catalog.ts`](src/catalog/build-catalog.ts) lists them:
 
-- **the forms it arrives in**: how to recognise each and what to read from it;
-- **the fields it must have**, so that one not read is shown for checking;
-- **where it is filed**;
-- **what its amount means in the books**: money due or paid, quoted or returned, for sales, expenses, ZUS or tax;
-- **when it is expected**: every month or every year, its deadline, and whether a missing one fails the check.
+| Extension | Adds |
+|---|---|
+| `zus`, `tax`, `ceidg` | the forms and the letters the state prescribes |
+| `ksef` | the XML of an invoice and any page that shows its KSeF number |
+| `infakt` | the bilingual invoice and the DRA draft of InFakt |
+| `erste` | the two confirmations of Erste Bank Polska |
+| `contracts` | the papers of the client and of the vendors named in the settings |
 
-A document is tried against official formats and marks first, then against layouts known from a bank, and last against the
-labels any bank or shop prints.
+To add one, write a reader that only tells what the document says, or a kind of document with its forms, its required
+fields, its folder, what its amount means and when it is expected, and put it in the list. An extension imports nothing
+from another.
 
 ## Settings
 
@@ -130,14 +136,18 @@ functions.
 | `src/schedule` | when each entry point runs |
 | `src/settings` | the JDG_* settings |
 | `src/archive` | the archive itself: folders, sheets, sections, the rows of the Index, statuses, variants in file names |
-| `src/documents` | what a kind of document is, how one is recognised, and the readers of invoices, transfers and letters |
-| `src/catalog` | the kinds of documents: forms, fields, place, meaning of the money, deadlines |
+| `src/documents` | what a kind of document is and how one is recognised |
+| `src/reading` | amounts, dates, parties and numbers by the labels in common use |
+| `src/books` | what an invoice and a transfer mean in the books, whoever issued them |
+| `src/extensions` | banks, programs and offices, each in a folder of its own |
+| `src/catalog` | the core and the extensions put together |
 | `src/planning` | a batch: one date per group, confirmations to their declaration, unique names, duplicates |
 | `src/checks` | monthly, annual and integrity checks, report texts |
 | `src/integrations` | Drive, Sheets, OCR, mail and triggers: everything that calls Apps Script |
 | `src/entrypoints`, `src/main.ts` | the runs the triggers start |
 
-A folder imports only from those above it, and `planning` and `checks` not from each other; a test keeps it so.
+A folder imports only from those above it, and neither `planning` and `checks` nor two extensions from each other; a
+test keeps it so.
 
 The code follows [droneey/constitution](https://github.com/droneey/constitution), as `constitution.yaml` declares.
 Its presets in `.droneey/constitution/presets.gen` configure TypeScript, Biome, bun test, rumdl, yamllint, tombi,

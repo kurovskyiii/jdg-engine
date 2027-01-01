@@ -1,8 +1,8 @@
-import { Section } from '../../archive/section.ts';
-import { previousMonth } from '../../calendar/month.ts';
-import { padTwo } from '../../calendar/pad-two.ts';
-import { DocType } from '../doc-type.ts';
-import type { Extraction } from '../document-kind.ts';
+import { Section } from '../archive/section.ts';
+import { previousMonth } from '../calendar/month.ts';
+import { padTwo } from '../calendar/pad-two.ts';
+import { DocType } from '../documents/doc-type.ts';
+import type { Extraction } from '../documents/document-kind.ts';
 import { PublicPayee } from './public-payee.ts';
 
 const QUARTER_MONTHS = 3;

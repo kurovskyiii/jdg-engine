@@ -47,6 +47,7 @@ export function knowArchive(rows: readonly IndexRow[], catalog: Catalog): KnownA
     if (checkNamesPayee(kind) && row.amount !== undefined) {
       invoices.push({
         amount: row.amount,
+        currency: row.currency || undefined,
         date: row.date,
         party: row.party,
       });

@@ -12,6 +12,9 @@ const LAYERS = [
   'settings',
   'archive',
   'documents',
+  'reading',
+  'books',
+  'extensions',
   'catalog',
   'planning',
   'checks',
@@ -33,6 +36,7 @@ async function findImports(): Promise<
   {
     readonly file: string;
     readonly from: string;
+    readonly target: string;
     readonly to: string;
   }[]
 > {
@@ -45,17 +49,33 @@ async function findImports(): Promise<
       const code = await Bun.file(absolute).text();
       return [
         ...code.matchAll(/from '(\.[^']+)'/g),
-      ].map(([, target = '']) => ({
-        file,
-        from: layerOf(absolute),
-        to: layerOf(path.resolve(path.dirname(absolute), target)),
-      }));
+      ].map(([, imported = '']) => {
+        const target = path.resolve(path.dirname(absolute), imported);
+        return {
+          file,
+          from: layerOf(absolute),
+          target,
+          to: layerOf(target),
+        };
+      });
     }),
   );
   return imports.flat();
 }
 
 describe('the layers of the engine', () => {
+  it('keep every extension to itself, so one is added or removed alone', async () => {
+    const extensionOf = (file: string): string => file.split(path.sep)[1] ?? '';
+    const mixed = (await findImports()).filter(
+      ({ file, from, to, target }) =>
+        from === 'extensions' &&
+        to === 'extensions' &&
+        extensionOf(file) !== extensionOf(path.relative(SOURCE, target)),
+    );
+
+    expect(mixed).toEqual([]);
+  });
+
   it('import only downwards, and the planner and the checks not at all from each other', async () => {
     const wrong = (await findImports()).filter(
       ({ from, to }) =>

@@ -1,16 +1,17 @@
-import { ArchiveRoot } from '../archive/archive-layout.ts';
-import type { IndexRow } from '../archive/index-row.ts';
-import { Variant } from '../archive/variant.ts';
-import { findDate } from '../calendar/iso-date.ts';
-import { yearOf } from '../calendar/month.ts';
-import { padTwo } from '../calendar/pad-two.ts';
-import { DocType } from '../documents/doc-type.ts';
-import type { DocumentForm, DocumentKind, Placement } from '../documents/document-kind.ts';
-import { Importance, UNKNOWN_PARTY } from '../documents/document-kind.ts';
-import { placeInFolder, placeInYear } from '../documents/placement.ts';
-import { anyCounterparty, findCounterparty } from '../documents/reading/find-counterparty.ts';
-import type { Client, Settings } from '../settings/settings.ts';
-import { DUE_DAY } from './due-day.ts';
+import { ArchiveRoot } from '../../archive/archive-layout.ts';
+import type { IndexRow } from '../../archive/index-row.ts';
+import { Variant } from '../../archive/variant.ts';
+import { DUE_DAY } from '../../books/due-day.ts';
+import type { Extension } from '../../books/extension.ts';
+import { findDate } from '../../calendar/iso-date.ts';
+import { yearOf } from '../../calendar/month.ts';
+import { padTwo } from '../../calendar/pad-two.ts';
+import { DocType } from '../../documents/doc-type.ts';
+import type { DocumentForm, DocumentKind, Placement } from '../../documents/document-kind.ts';
+import { Certainty, Importance, UNKNOWN_PARTY } from '../../documents/document-kind.ts';
+import { placeInFolder, placeInYear } from '../../documents/placement.ts';
+import { anyCounterparty, findCounterparty } from '../../reading/find-counterparty.ts';
+import type { Client, Settings } from '../../settings/settings.ts';
 
 // Why: "Warsaw October 31, 2025" is where and when the parties signed, while "dated October 28,
 // 2025" refers to another document.
@@ -79,6 +80,7 @@ const clientPaperKind = (
 ): DocumentKind => ({
   forms: [
     {
+      certainty: Certainty.Layout,
       extensions: [
         'pdf',
       ],
@@ -174,6 +176,9 @@ interface VendorPaper {
   readonly type: string;
 }
 
+// Why: an invoice may quote the contract or the privacy policy, and only it names both its parties so.
+const INVOICE_PARTIES = /Sprzedawca[\s\S]{0,400}Nabywca|Nabywca[\s\S]{0,400}Sprzedawca/i;
+
 const VENDOR_PAPERS: readonly VendorPaper[] = [
   {
     id: 'VENDOR_CONTRACT',
@@ -200,6 +205,7 @@ function vendorPaperKind(
   { id, signedOn = [], title, type }: VendorPaper,
 ): DocumentKind {
   const form: DocumentForm = {
+    certainty: Certainty.Layout,
     extensions: [
       'pdf',
     ],
@@ -214,6 +220,9 @@ function vendorPaperKind(
         title,
         anyCounterparty(vendors),
       ],
+      none: [
+        INVOICE_PARTIES,
+      ],
     },
   };
   return {
@@ -227,7 +236,10 @@ function vendorPaperKind(
   };
 }
 
-export const contractKinds = (settings: Settings): DocumentKind[] => [
-  ...(settings.client ? clientKinds(settings.client) : []),
-  ...VENDOR_PAPERS.map((paper) => vendorPaperKind(settings, paper)),
-];
+export const contractsExtension = (settings: Settings): Extension => ({
+  kinds: [
+    ...(settings.client ? clientKinds(settings.client) : []),
+    ...VENDOR_PAPERS.map((paper) => vendorPaperKind(settings, paper)),
+  ],
+  name: 'contracts',
+});

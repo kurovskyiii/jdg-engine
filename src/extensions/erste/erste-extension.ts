@@ -1,9 +1,11 @@
-import { ArchiveRoot } from '../archive/archive-layout.ts';
-import { DatePattern, findDate } from '../calendar/iso-date.ts';
-import type { DocumentKind } from '../documents/document-kind.ts';
-import { placeInFolder } from '../documents/placement.ts';
+import { ArchiveRoot } from '../../archive/archive-layout.ts';
+import type { Extension } from '../../books/extension.ts';
+import { DatePattern, findDate } from '../../calendar/iso-date.ts';
+import type { DocumentKind } from '../../documents/document-kind.ts';
+import { placeInFolder } from '../../documents/placement.ts';
+import { ersteTransfers } from './erste-transfers.ts';
 
-export const bankKinds: readonly DocumentKind[] = [
+const accountKinds: readonly DocumentKind[] = [
   {
     forms: [
       {
@@ -35,3 +37,9 @@ export const bankKinds: readonly DocumentKind[] = [
     ],
   },
 ];
+
+export const ersteExtension: Extension = {
+  kinds: accountKinds,
+  name: 'Erste Bank Polska',
+  transfers: ersteTransfers,
+};

@@ -19,7 +19,6 @@ describe('classifyDocument', () => {
         ext: document.ext,
         fallbackDate: document.fallbackDate,
         isScan: document.isScan === true,
-        name: document.name ?? 'scan.pdf',
         text: document.text,
       },
       catalog,
@@ -46,7 +45,6 @@ describe('classifyDocument', () => {
         {
           ext: 'pdf',
           fallbackDate: '2026-01-01',
-          name: 'a.pdf',
           text: 'a photo',
         },
         catalog,
@@ -59,7 +57,6 @@ describe('classifyDocument', () => {
       {
         ext: 'pdf',
         fallbackDate: '2026-04-13',
-        name: 'pit.pdf',
         text: 'PIT-36 (33)',
       },
       catalog,
@@ -76,7 +73,6 @@ describe('classifyDocument', () => {
       {
         ext: 'pdf',
         fallbackDate: undefined,
-        name: 'x.pdf',
         text: 'Raport podatnika e-Urząd Skarbowy',
       },
       catalog,
@@ -91,7 +87,6 @@ describe('classifyDocument', () => {
   it('knows no client documents when no client is set', () => {
     const plain = buildCatalog(SETTINGS_WITHOUT_CLIENT).forms.map(({ form }) => form.id);
 
-    expect(plain).not.toContain('CLIENT_INVOICE');
     expect(plain).not.toContain('CLIENT_CONTRACT_DOCS');
   });
 });

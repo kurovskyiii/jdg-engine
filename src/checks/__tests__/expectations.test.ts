@@ -24,8 +24,9 @@ const february = (catalog: Catalog, today: string) =>
     today,
   })[0]?.statuses;
 
-const requiringAct = createCatalog(
-  SAMPLE_CATALOG.kinds.map((kind) =>
+const requiringAct = createCatalog({
+  ...SAMPLE_CATALOG,
+  kinds: SAMPLE_CATALOG.kinds.map((kind) =>
     kind.types.includes(DocType.Act) && kind.monthly
       ? {
           ...kind,
@@ -36,11 +37,12 @@ const requiringAct = createCatalog(
         }
       : kind,
   ),
-);
+});
 
-const withoutActKind = createCatalog(
-  SAMPLE_CATALOG.kinds.filter(({ types }) => !types.includes(DocType.Act)),
-);
+const withoutActKind = createCatalog({
+  ...SAMPLE_CATALOG,
+  kinds: SAMPLE_CATALOG.kinds.filter(({ types }) => !types.includes(DocType.Act)),
+});
 
 describe('what the catalogue expects every month', () => {
   it('is shown but fails no month when it only informs', () => {

@@ -11,6 +11,7 @@ Keeps the primary documents of one Polish sole proprietorship (JDG) in order on 
 - **Document**: a file a party issued: a declaration, a confirmation, an invoice, a payment, a letter, a contract.
 - **Kind**: one sort of document in the catalogue: the forms it arrives in, the fields it must have, where it is filed,
   what its amount means in the books and when it is expected.
+- **Extension**: a bank, a program or an office: the kinds it adds and the readers of its forms.
 - **Form**: one shape a kind arrives in, such as an XML, a printout or the confirmation of a bank.
 - **Group**: a declaration with its confirmations and copies, filed under one base name.
 - **Doubt**: a field a document must have that was not read; its file waits with the status `check`.

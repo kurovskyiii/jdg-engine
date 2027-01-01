@@ -168,4 +168,27 @@ describe('matchExpenses', () => {
       total: 0.01,
     });
   });
+
+  it('pairs an invoice in another currency with the nearest payment to its seller', () => {
+    const invoice: IndexRow = {
+      ...expense('Invoice', '2026-02-02', {
+        amount: 20,
+      }),
+      currency: 'USD',
+    };
+    const expensesOf = matchExpenses(
+      [
+        invoice,
+        expense('Payment', '2026-02-03', {
+          amount: -81.4,
+        }),
+      ],
+      SAMPLE_CATALOG,
+    );
+
+    expect(expensesOf('2026-02')).toEqual({
+      issues: [],
+      total: 81.4,
+    });
+  });
 });

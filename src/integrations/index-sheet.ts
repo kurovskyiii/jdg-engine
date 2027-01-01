@@ -59,6 +59,7 @@ function rowOf(header: readonly Cell[], values: readonly Cell[], timeZone: strin
   const cell = (name: IndexColumn): Cell => values[header.indexOf(name)];
   return {
     amount: numberOf(cell('amount')),
+    currency: textOf(cell('currency')),
     data: readFigures(textOf(cell('data'))),
     date: formatCell(cell('date'), timeZone, 'yyyy-MM-dd'),
     docType: textOf(cell('docType')),

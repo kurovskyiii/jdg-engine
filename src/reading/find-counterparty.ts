@@ -1,5 +1,5 @@
-import type { Counterparty } from '../../settings/settings.ts';
-import type { Matcher } from '../document-kind.ts';
+import type { Matcher } from '../documents/document-kind.ts';
+import type { Counterparty } from '../settings/settings.ts';
 
 export const findCounterparty = (
   counterparties: readonly Counterparty[],

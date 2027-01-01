@@ -17,6 +17,7 @@ export interface KnownGroup {
 
 export interface KnownInvoice {
   readonly amount: number;
+  readonly currency: string | undefined;
   readonly date: string;
   readonly party: string;
 }
