@@ -11,7 +11,7 @@ import { checkCounts } from '../documents/accounting.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import { baseTypeOf, DocType } from '../documents/doc-type.ts';
 import { Money } from '../documents/document-kind.ts';
-import type { Settings } from '../settings/settings.ts';
+import type { Profile } from '../settings/rules.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import { readDeclarationFigures } from './declaration-figures.ts';
 import { findUnchecked } from './find-unchecked.ts';
@@ -29,7 +29,7 @@ export interface MonthRecordsInput {
   readonly catalog: Catalog;
   readonly months: readonly string[];
   readonly rows: readonly IndexRow[];
-  readonly settings: Pick<Settings, 'client' | 'firstMonth'>;
+  readonly settings: Pick<Profile, 'client' | 'firstMonth'>;
   readonly today: string;
 }
 
@@ -88,7 +88,7 @@ export function buildMonthRecords({
 }: MonthRecordsInput): MonthRecord[] {
   const rows = joinInvoiceCopies(allRows);
   const figures = readDeclarationFigures(rows);
-  const client = settings.client?.name;
+  const client = settings.client?.party;
   const expensesOf = matchExpenses(rows, catalog);
   const expected = readExpectations(catalog);
   const counted = (money: Money, ledger: Section): IndexRow[] =>
@@ -97,7 +97,8 @@ export function buildMonthRecords({
     candidates.filter(({ party }) => client !== undefined && party === client);
   const sales = fromClient(counted(Money.Due, Section.Income));
   const receipts = fromClient(counted(Money.Paid, Section.Income));
-  const clientActs = fromClient(rows.filter(({ docType }) => baseTypeOf(docType) === DocType.Act));
+  const paperTypes = expected.papers.map(({ type }) => type);
+  const ownPapers = rows.filter(({ docType }) => paperTypes.includes(baseTypeOf(docType)));
   const declarations = counted(Money.Due, Section.Zus);
   const zusPaid = counted(Money.Paid, Section.Zus);
   const taxDue = counted(Money.Due, Section.Pit);
@@ -113,7 +114,7 @@ export function buildMonthRecords({
     );
     const invoices = inMonth(sales);
     const payments = inMonth(receipts);
-    const acts = inMonth(clientActs);
+    const papers = inMonth(ownPapers);
     const upps = forPeriod(declarations).filter((row) => checkHasVariant(row, Variant.Upp));
     const zusPayments = forPeriod(zusPaid);
     const pit5s = forPeriod(taxDue);
@@ -131,16 +132,15 @@ export function buildMonthRecords({
           : totalOf(draDocuments.filter(({ fileName }) => /\.xml$/.test(fileName))),
         expenses: expensesOf(month),
         fee,
-        hasAct: acts.length > 0,
         hasDra: draDocuments.length > 0,
         hasUpp: upps.length > 0,
         health: checkHealthBase(period, figures),
         invoiced,
         isHoliday: forPeriod(rows).some(({ docType }) => docType === DocType.RwsDecision),
         links: linksOf({
-          act: acts,
           dra: draDocuments,
           invoice: invoices,
+          papers,
           pit5: pit5s,
           pitPaid: pitPayments,
           received: payments,
@@ -149,6 +149,7 @@ export function buildMonthRecords({
         }),
         month,
         offset: adjusted(adjustments, Section.Zus, period),
+        papers: papers.map(({ docType }) => baseTypeOf(docType)),
         period,
         pit5: totalOf(pit5s),
         pitPaid: totalOf(pitPayments),

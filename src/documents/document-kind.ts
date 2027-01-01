@@ -92,11 +92,13 @@ export interface Classification {
 }
 
 // Why: an official format or a mark only one document has is tried first, then a layout known from
-// one bank, and last the labels any bank or shop may print, whatever the order of the catalogue.
+// one bank, then the labels any bank or shop may print, and last the words the owner describes his own
+// papers by, whatever the order of the catalogue.
 export enum Certainty {
   Exact = 0,
   Layout = 1,
   Labelled = 2,
+  Described = 3,
 }
 
 export interface DocumentForm {

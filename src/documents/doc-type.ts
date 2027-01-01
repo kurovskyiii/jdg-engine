@@ -1,11 +1,9 @@
 // Why: the checks and the planner name these types, so their spelling has one home.
 export enum DocType {
-  Act = 'Act',
   Dra = 'DRA',
   Invoice = 'Invoice',
   InvoiceCorrection = 'Invoice-Correction',
   Kpir = 'KPiR',
-  NonresidentTax = 'Nonresident-Tax',
   OwnTransfer = 'Own-Transfer',
   Payment = 'Payment',
   Pit36 = 'PIT-36',

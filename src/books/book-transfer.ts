@@ -5,7 +5,7 @@ import type { Extraction, Price } from '../documents/document-kind.ts';
 import { BOOKS_CURRENCY, UNKNOWN_PARTY } from '../documents/document-kind.ts';
 import { findCounterparty } from '../reading/find-counterparty.ts';
 import { readAnySum } from '../reading/money.ts';
-import type { Settings } from '../settings/settings.ts';
+import type { Profile } from '../settings/rules.ts';
 import { findPublicPayee, payeeByName } from './public-payee.ts';
 import { readPublicPayment, readPublicRefund } from './public-payment.ts';
 import type { Transfer } from './transfer.ts';
@@ -36,7 +36,7 @@ const doubtsOf = ({ amount, currency = BOOKS_CURRENCY, doubts = [] }: Transfer):
 function bookWithCounterparty(
   transfer: Transfer,
   isIncoming: boolean,
-  { vendors }: Settings,
+  { vendors }: Profile,
 ): Extraction {
   const { payee, payer, text, title } = transfer;
   const counterparty = isIncoming ? payer : payee;
@@ -78,7 +78,7 @@ function bookWithOffice(
   );
 }
 
-export function bookTransfer(transfer: Transfer, settings: Settings): Extraction {
+export function bookTransfer(transfer: Transfer, settings: Profile): Extraction {
   const { amount, currency, date, payee, payer } = transfer;
   const isOwner = new RegExp(settings.owner.surname, 'i');
   const isIncoming = transfer.isIncoming ?? isOwner.test(payee);

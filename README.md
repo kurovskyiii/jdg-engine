@@ -14,15 +14,15 @@ and checks them every month and every year.
   party was not read is filed with the status `check`, its `notes` say what is missing, and its month turns yellow.
   Correct the cell in the `Index` and set the status to `filed`; the Checklist follows within 15 minutes.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
-- **Monthly check** (21st). Client invoice, signed act and payment, DRA and its UPP, ZUS payment against the DRA, PIT-5
+- **Monthly check** (21st). Client invoice and payment, your own monthly documents, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
   income, and the integrity of every archived file.
   Result in the `Checklist` and `Summary` sheets and by e-mail.
 - **Checklist.** The `Checklist` sheet is redrawn after every inbox run that filed something, after an edit of
-  the `Index` or the `Adjustments` and once a day, the month under way included: a value opens its file, ⏳ marks a document not due yet (the 20th; the act by the 20th of the next month). A missing act is shown but
-  never fails a month, the e-mail or the year.
-- **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and, if set,
-  the client's tax certificate, each after its deadline. Result in the year rows of the
+  the `Index`, the `Adjustments` or the `Rules` and once a day, the month under way included: a value opens its file, ⏳ marks a document not due yet (the 20th; your own
+  monthly documents by the 20th of the next month).
+- **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and your own
+  yearly documents, each after its deadline. Result in the year rows of the
   `Checklist` sheet; e-mail only when something is overdue.
 
 Known differences (a bank fee, a ZUS offset) go into the `Adjustments` sheet: `period`, `party`, `type`, `amount`, `comment`.
@@ -40,7 +40,8 @@ Recognised documents:
 - **Printouts** of PIT-5 calculations and KPiR.
 - **Other invoices and payments** of any seller and any bank, in Polish, English or German, in złoty or another currency;
   a transfer between the owner's own accounts is filed and counts for nothing.
-- **Contracts**: client contract documents, vendor contracts, terms and privacy policies.
+- **Contracts**, terms and privacy policies of the vendors named in the rules.
+- **Your own documents**: whatever the [rules](#rules) describe.
 
 The engine is a core with extensions. The core keeps the books and knows no bank, program or office: it says what a sale,
 a purchase, a payment, a refund or a proforma means, and reads any invoice and any transfer by the labels in common use.
@@ -53,11 +54,38 @@ Everything that has a form of its own is an extension in [`src/extensions`](src/
 | `ksef` | the XML of an invoice and any page that shows its KSeF number |
 | `infakt` | the bilingual invoice and the DRA draft of InFakt |
 | `erste` | the two confirmations of Erste Bank Polska |
-| `contracts` | the papers of the client and of the vendors named in the settings |
+| `contracts` | contracts, terms and privacy policies of the vendors named in the rules |
+| `own-documents` | the documents the owner describes in the `Rules` sheet |
 
 To add one, write a reader that only tells what the document says, or a kind of document with its forms, its required
 fields, its folder, what its amount means and when it is expected, and put it in the list. An extension imports nothing
 from another.
+
+## Rules
+
+The client, the vendors and the documents only you get are described in the `Rules` sheet of `JDG Index`, one per row,
+without code:
+
+| Words | Type | Party | Folder | Expected | Difference % |
+|---|---|---|---|---|---|
+| `Acme Ltd \| ACME LIMITED` | | `Acme` | | `monthly` | `-11` |
+| `Virtual Office Sp. z o.o.` | | `Office` | | | |
+| `7/2025; ACT No. # \| АКТ № #` | `Act-#` | `Acme` | | `monthly, optional` | |
+| `CERTIFICATE; tax withheld` | `Tax-Certificate` | `Tax-Abroad` | | `yearly by 1 April` | |
+| `Polisa; Blue Umbrella` | `Policy` | `Umbrella` | `Company/Insurance` | | |
+
+- **Words** the document says: `;` means and, `|` means or, `#` is the number of the document. Words in capitals are
+  looked for in capitals only, as a title is written. Letters that look alike in Latin and Cyrillic, lost Polish marks
+  and extra spaces of a scan do not matter.
+- **Type** empty: the row names a party. The one with `monthly` is the client invoiced every month, and `Difference %`
+  is how much his payment usually differs from the invoice. With a type: the row describes a document.
+- **Folder** empty means `Contracts/<party>`, or `Periods/<year>/Annual` for a yearly document. `Annual`, `Company/…` and
+  `Contracts/…` may be given.
+- **Expected** documents that are missing turn the month or the year yellow; an `optional` one is only shown.
+- **Status** is written by the engine within 15 minutes: `✓` or what to correct. A row that is wrong is left out.
+
+A rule is tried after everything the engine reads itself, and the first row that fits wins. When the rules change, the
+files in `_Unsorted` are read again.
 
 ## Settings
 
@@ -72,13 +100,6 @@ public ones are repository variables and the private ones are the `JDG_ENV` secr
 | `JDG_ROOT_FOLDER` | `JDG` | variable | Archive folder in My Drive |
 | `JDG_TIME_ZONE` | `Europe/Warsaw` | variable | Time zone of the script and the reports |
 | `JDG_EMAIL_REPORTS` | `true` | variable | Send the check reports to the script owner |
-| `JDG_CLIENT_NAME` | | secret | Main client, as used in file names; without it client checks are off |
-| `JDG_CLIENT_PATTERN` | client name | secret | Regex that recognises the client in documents |
-| `JDG_CLIENT_CONTRACT` | | secret | Contract number on the client's contract documents |
-| `JDG_CLIENT_PAYMENT_DIFF_PCT` | `0` | secret | Usual difference of a payment from its invoice, % (withholding tax, fees) |
-| `JDG_CLIENT_PAYMENT_TOLERANCE_PCT` | `0.2` | secret | Allowed deviation from that difference, percentage points |
-| `JDG_CLIENT_TAX_CERTIFICATE` | `false` | secret | The client sends a yearly certificate of tax withheld abroad |
-| `JDG_VENDORS` | | secret | Other counterparties, `Party=regex;Party=regex` |
 | `JDG_SCRIPT_ID` | deploy | variable | Apps Script project id (Project Settings → IDs) |
 
 ## Install
@@ -134,7 +155,7 @@ functions.
 |---|---|
 | `src/calendar`, `src/text` | dates, months, amounts, file names |
 | `src/schedule` | when each entry point runs |
-| `src/settings` | the JDG_* settings |
+| `src/settings` | the JDG_* settings and the rules of the owner |
 | `src/archive` | the archive itself: folders, sheets, sections, the rows of the Index, statuses, variants in file names |
 | `src/documents` | what a kind of document is and how one is recognised |
 | `src/reading` | amounts, dates, parties and numbers by the labels in common use |
@@ -162,7 +183,7 @@ Tests run with `bun test`:
 - `tests/e2e` — the built `Code.gs` in an in-memory Apps Script (`tests/support`), from `setup` on an empty Drive to
   the reports.
 - `tests/fixtures` — the same on a copy of a real archive, run by `bun run fixtures` with `JDG_FIXTURES` naming a
-  folder with `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json` and `jdg.env`. Such data stays out
+  folder with `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json`, `rules.json` and `jdg.env`. Such data stays out
   of the repository. After an intended change of output, record it again with `JDG_RECORD=1`.
 
 ## License

@@ -10,6 +10,7 @@ import { buildYearRecords } from '../checks/build-year-records.ts';
 import { findIntegrityProblems, selectTracked } from '../checks/find-integrity-problems.ts';
 import { selectUnchecked } from '../checks/find-unchecked.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
+import { readExpectations } from '../checks/monthly-expectations.ts';
 import { writeAnnualReport } from '../checks/write-annual-report.ts';
 import { writeMonthlyReport } from '../checks/write-monthly-report.ts';
 import type { MonthRow } from '../integrations/checklist-sheet.ts';
@@ -21,8 +22,10 @@ import { formatAdjustments, formatIndex } from '../integrations/format-index.ts'
 import { readAdjustments } from '../integrations/index-sheet.ts';
 import { markTrashed, withFigures } from '../integrations/maintain-archive.ts';
 import { readFileStates } from '../integrations/read-file-states.ts';
+import { readProfile, writeRuleStatuses } from '../integrations/rules-sheet.ts';
 import { sendReport, sheetLink } from '../integrations/send-report.ts';
 import { writeSummarySheet } from '../integrations/summary-sheet.ts';
+import type { Profile } from '../settings/rules.ts';
 import type { Settings } from '../settings/settings.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
@@ -37,7 +40,7 @@ interface RecordsInput {
 }
 
 function monthRecordsUpTo(
-  settings: Settings,
+  settings: Profile,
   { book, filed, lastMonth }: RecordsInput,
 ): MonthRecord[] {
   return buildMonthRecords({
@@ -76,7 +79,7 @@ const unsortedCount = (settings: Settings): number =>
   ).length;
 
 const yearRecordsOf = (
-  settings: Settings,
+  settings: Profile,
   filed: readonly IndexRow[],
   monthRecords: readonly MonthRecord[],
 ): YearRecord[] =>
@@ -95,7 +98,7 @@ interface ChecklistInput {
 
 function drawSheets(
   book: Book,
-  settings: Settings,
+  settings: Profile,
   { filed, integrity }: ChecklistInput,
 ): MonthRecord[] {
   const records = monthRecordsUpTo(settings, {
@@ -106,8 +109,10 @@ function drawSheets(
   writeChecklistSheet(book, {
     checkedAt: checkedAt(settings),
     integrity,
+    paperTypes: readExpectations(buildCatalog(settings)).papers.map(({ type }) => type),
     records: withExpensesFolder(settings, records),
     unchecked: selectUnchecked(filed).length,
+    unreadRules: writeRuleStatuses(book, settings),
     unsorted: unsortedCount(settings),
     years: yearRecordsOf(settings, filed, records),
   });
@@ -118,7 +123,7 @@ function drawSheets(
 
 // Why: the Checklist shows the month under way too and is redrawn whenever the inbox files
 // something; the integrity of every file is still checked only on the 21st.
-export function refreshChecklist(book: Book, settings: Settings): void {
+export function refreshChecklist(book: Book, settings: Profile): void {
   drawSheets(book, settings, {
     filed: filedOf(withFigures(book, settings, buildCatalog(settings))),
     integrity: undefined,
@@ -130,13 +135,14 @@ export function refreshChecklist(book: Book, settings: Settings): void {
 export function redrawIfStale(settings: Settings): void {
   const book = openIndexBook(settings);
   if (!checkIsDrawn(book, settings)) {
-    refreshChecklist(book, settings);
+    refreshChecklist(book, readProfile(book, settings));
   }
 }
 
 // Why: on the 21st every month up to the last one is checked, and every archived file for integrity.
-export function runMonthlyCheck(settings: Settings): void {
-  const book = openIndexBook(settings);
+export function runMonthlyCheck(base: Settings): void {
+  const book = openIndexBook(base);
+  const settings = readProfile(book, base);
   const rows = withFigures(book, settings, buildCatalog(settings));
   const tracked = selectTracked(rows);
   const integrity = findIntegrityProblems(
@@ -165,8 +171,9 @@ export function runMonthlyCheck(settings: Settings): void {
 
 // Why: on the 22nd the year-end documents of every year are checked for an e-mail, which goes out
 // only when one is overdue; the Checklist was drawn with the same years the day before.
-export function runAnnualCheck(settings: Settings): void {
-  const book = openIndexBook(settings);
+export function runAnnualCheck(base: Settings): void {
+  const book = openIndexBook(base);
+  const settings = readProfile(book, base);
   const filed = filedOf(withFigures(book, settings, buildCatalog(settings)));
   const years = yearRecordsOf(
     settings,

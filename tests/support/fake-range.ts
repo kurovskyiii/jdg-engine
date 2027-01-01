@@ -12,8 +12,10 @@ const FORMAT_METHODS = [
   'setFontSize',
   'setFontWeight',
   'setHorizontalAlignment',
+  'setNotes',
   'setNumberFormat',
   'setVerticalAlignment',
+  'setWrap',
 ] as const;
 
 const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
@@ -73,6 +75,10 @@ export class FakeRange {
   ) {
     this.sheet = sheet;
     [this.firstRow, this.firstColumn, this.rows, this.columns] = at;
+  }
+
+  getDisplayValues(): string[][] {
+    return this.getValues().map((row) => row.map(String));
   }
 
   getValue(): Value {

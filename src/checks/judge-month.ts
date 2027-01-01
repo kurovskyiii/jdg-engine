@@ -1,12 +1,14 @@
 import type { MonthlyExpectation } from '../documents/document-kind.ts';
 import { Importance } from '../documents/document-kind.ts';
-import type { Client } from '../settings/settings.ts';
+import type { Client } from '../settings/rules.ts';
 import type { MonthFigures, MonthRecord, MonthStatuses } from './month-record.ts';
 import type { MonthlyExpectations } from './monthly-expectations.ts';
 import { dueDateOf } from './monthly-expectations.ts';
 import { Status, worstStatus } from './status.ts';
 
 const CENT = 0.01;
+// Why: a fee or a rounding moves the usual difference a little.
+const TOLERANCE_PCT = 0.2;
 
 interface Day {
   readonly month: string;
@@ -71,18 +73,39 @@ function judgeReceived({ invoiced, received }: MonthFigures): Verdict {
   ];
 }
 
-function judgeAct({ invoiced, hasAct }: MonthFigures, { expected }: Judgement): Verdict {
-  if (!invoiced || !expected.act) {
-    return [
-      Status.NotApplicable,
-      undefined,
-    ];
-  }
-  return [
-    hasAct ? Status.Ok : Status.Bad,
-    'no signed act',
-  ];
+interface PaperVerdict {
+  readonly expectation: MonthlyExpectation;
+  readonly verdict: Verdict;
 }
+
+// Why: the owner's own papers follow the work, so a month without an invoice owes none.
+function judgePapers(
+  { invoiced, month, papers }: MonthFigures,
+  { client, expected, today }: Judgement,
+): PaperVerdict[] {
+  return expected.papers
+    .filter(() => invoiced > 0 || !client)
+    .map(({ expectation, type }) => ({
+      expectation,
+      verdict: untilDue(
+        [
+          papers.includes(type) ? Status.Ok : Status.Bad,
+          `no ${type}`,
+        ],
+        expectation,
+        {
+          month,
+          today,
+        },
+      ),
+    }));
+}
+
+// Why: a missing paper is shown as missing, but the month only warns of one its owner asked for.
+const asWarning = ([status, issue]: Verdict): Verdict => [
+  status === Status.Bad ? Status.Warn : status,
+  issue,
+];
 
 function judgeDiff({ diffPct }: MonthFigures, { client }: Judgement): Verdict {
   if (diffPct === undefined) {
@@ -92,7 +115,7 @@ function judgeDiff({ diffPct }: MonthFigures, { client }: Judgement): Verdict {
     ];
   }
   const expected = client?.expectedDiffPct ?? 0;
-  const isUsual = Math.abs(diffPct - expected) <= (client?.tolerancePct ?? 0);
+  const isUsual = Math.abs(diffPct - expected) <= TOLERANCE_PCT;
   return [
     isUsual ? Status.Ok : Status.Warn,
     `received ${diffPct.toFixed(1)}% vs invoice (usual ${expected}%)`,
@@ -196,7 +219,10 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
   };
   const invoice = untilDue(judgeInvoice(figures, judgement), expected.invoice, day);
   const received = untilDue(judgeReceived(figures), expected.received, day);
-  const act = untilDue(judgeAct(figures, judgement), expected.act, day);
+  const papers = judgePapers(figures, judgement);
+  const paperWarnings = papers
+    .filter(({ expectation }) => expectation.importance !== Importance.Informative)
+    .map(({ verdict }) => asWarning(verdict));
   const diff = judgeDiff(figures, judgement);
   const expenses = judgeExpenses(figures);
   const [draVerdict, uppVerdict] = judgeDeclaration(figures);
@@ -209,6 +235,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
   const issues = [
     ...problemOf(invoice),
     ...problemOf(received),
+    ...paperWarnings.flatMap(problemOf),
     ...problemOf(diff),
     ...(figures.fee
       ? [
@@ -229,11 +256,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     ...figures.unchecked.other,
   ];
   const judged = [
-    ...(expected.act?.importance === Importance.Required
-      ? [
-          act,
-        ]
-      : []),
+    ...paperWarnings,
     invoice,
     received,
     diff,
@@ -248,13 +271,16 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     judged.push(Status.Warn);
   }
   const statuses: MonthStatuses = {
-    act: act[0],
     diff: diff[0],
     dra: dra[0],
     expenses: expenses[0],
     health: health[0],
     invoice: invoice[0],
     offset: figures.offset ? Status.Info : Status.NotApplicable,
+    papers:
+      papers.length > 0
+        ? worstStatus(papers.map(({ verdict: [status] }) => status))
+        : Status.NotApplicable,
     pit: pit[0],
     received: received[0],
     status: worstStatus(judged),

@@ -4,9 +4,9 @@ import type { MonthExpenses } from './match-expenses.ts';
 import type { Status } from './status.ts';
 
 export type DocumentKey =
-  | 'act'
   | 'dra'
   | 'invoice'
+  | 'papers'
   | 'pit5'
   | 'pitPaid'
   | 'received'
@@ -20,7 +20,6 @@ export interface MonthFigures {
   readonly dra: number;
   readonly expenses: MonthExpenses;
   readonly fee: number;
-  readonly hasAct: boolean;
   readonly hasDra: boolean;
   readonly hasUpp: boolean;
   readonly health: HealthBase;
@@ -29,6 +28,8 @@ export interface MonthFigures {
   readonly links: DocumentLinks;
   readonly month: string;
   readonly offset: number;
+  // Why: the types of the owner's own monthly papers the month has.
+  readonly papers: readonly string[];
   readonly period: string;
   readonly pit5: number;
   readonly pitPaid: number;
@@ -38,13 +39,13 @@ export interface MonthFigures {
 }
 
 export interface MonthStatuses {
-  readonly act: Status;
   readonly diff: Status;
   readonly dra: Status;
   readonly expenses: Status;
   readonly health: Status;
   readonly invoice: Status;
   readonly offset: Status;
+  readonly papers: Status;
   readonly pit: Status;
   readonly received: Status;
   readonly status: Status;

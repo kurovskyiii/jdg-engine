@@ -87,6 +87,6 @@ describe('classifyDocument', () => {
   it('knows no client documents when no client is set', () => {
     const plain = buildCatalog(SETTINGS_WITHOUT_CLIENT).forms.map(({ form }) => form.id);
 
-    expect(plain).not.toContain('CLIENT_CONTRACT_DOCS');
+    expect(plain).not.toContain('RULE_Act');
   });
 });

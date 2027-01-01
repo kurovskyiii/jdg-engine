@@ -593,7 +593,7 @@ const CONTRACTS: readonly Case[] = [
       docType: 'Addendum-01',
       folder: 'Contracts/Acme',
       party: 'Acme',
-      rule: 'CLIENT_CONTRACT_DOCS',
+      rule: 'RULE_Addendum',
     },
   ],
   [
@@ -604,7 +604,7 @@ const CONTRACTS: readonly Case[] = [
     },
     {
       docType: 'Appendix-02',
-      rule: 'CLIENT_CONTRACT_DOCS',
+      rule: 'RULE_Appendix',
     },
   ],
   [
@@ -637,7 +637,7 @@ const CONTRACTS: readonly Case[] = [
     {
       date: '2026-09-30',
       docType: 'Act-11',
-      rule: 'CLIENT_CONTRACT_DOCS',
+      rule: 'RULE_Act',
       variant: 'Signed-Paper',
     },
   ],

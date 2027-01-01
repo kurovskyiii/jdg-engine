@@ -11,8 +11,11 @@ import { contractsExtension } from '../extensions/contracts/contracts-extension.
 import { ersteExtension } from '../extensions/erste/erste-extension.ts';
 import { infaktExtension } from '../extensions/infakt/infakt-extension.ts';
 import { ksefExtension } from '../extensions/ksef/ksef-extension.ts';
+import { ownDocumentsExtension } from '../extensions/own-documents/own-documents-extension.ts';
 import { taxExtension } from '../extensions/tax/tax-extension.ts';
 import { zusExtension } from '../extensions/zus/zus-extension.ts';
+import type { Profile } from '../settings/rules.ts';
+import { NO_RULES } from '../settings/rules.ts';
 import type { Settings } from '../settings/settings.ts';
 
 const coreOf = ({ owner }: Settings): Extension => ({
@@ -30,7 +33,7 @@ const coreOf = ({ owner }: Settings): Extension => ({
 });
 
 // Why: a new bank, program or office is one more extension in this list, and nothing else changes.
-const extensionsOf = (settings: Settings): readonly Extension[] => [
+const extensionsOf = (settings: Profile): readonly Extension[] => [
   zusExtension(settings),
   taxExtension,
   ceidgExtension,
@@ -38,9 +41,10 @@ const extensionsOf = (settings: Settings): readonly Extension[] => [
   ksefExtension,
   ersteExtension,
   contractsExtension(settings),
+  ownDocumentsExtension(settings),
 ];
 
-export function buildCatalog(settings: Settings): Catalog {
+export function buildCatalog(settings: Profile): Catalog {
   const extensions = [
     ...extensionsOf(settings),
     coreOf(settings),
@@ -50,3 +54,14 @@ export function buildCatalog(settings: Settings): Catalog {
     shared: extensions.flatMap((extension) => formsOfExtension(extension, settings)),
   });
 }
+
+// Why: the checks count money by these types, so a rule of the owner may not take one of them over.
+export const typesWithMoney = (settings: Settings): ReadonlySet<string> =>
+  new Set(
+    buildCatalog({
+      ...settings,
+      ...NO_RULES,
+    })
+      .kinds.filter(({ accounting }) => accounting !== undefined)
+      .flatMap(({ types }) => types),
+  );

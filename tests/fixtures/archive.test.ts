@@ -2,9 +2,10 @@
 // plan.csv records. After an intended change: JDG_RECORD=1.
 import { describe, expect, it } from 'bun:test';
 
-import { buildCatalog } from '../../src/catalog/build-catalog.ts';
+import { buildCatalog, typesWithMoney } from '../../src/catalog/build-catalog.ts';
 import { planBatch } from '../../src/planning/plan-batch.ts';
 import type { KnownArchive, KnownInvoice } from '../../src/planning/plan-entry.ts';
+import { parseRules, ruleRowsOf } from '../../src/settings/parse-rules.ts';
 import { parseSettings } from '../../src/settings/settings.ts';
 import type { CorpusFile } from '../support/archive-fixtures.ts';
 import {
@@ -28,7 +29,15 @@ const MONTHS = [
 ];
 
 describe('the real archive', () => {
-  const catalog = buildCatalog(parseSettings(readEnv('jdg.env')));
+  const settings = parseSettings(readEnv('jdg.env'));
+  const { rules } = parseRules(
+    ruleRowsOf(readJsonFixture<string[][]>('rules.json')),
+    typesWithMoney(settings),
+  );
+  const catalog = buildCatalog({
+    ...settings,
+    ...rules,
+  });
   const corpus = readJsonFixture<CorpusFile[]>('corpus.json');
   const expected = readCsv(readFixture('plan.csv'));
   const nothingKnown: KnownArchive = {

@@ -4,7 +4,7 @@ import { monthRange, yearOf } from '../calendar/month.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import type { YearlyExpectation } from '../documents/document-kind.ts';
 import { Importance } from '../documents/document-kind.ts';
-import type { Settings } from '../settings/settings.ts';
+import type { Profile } from '../settings/rules.ts';
 import type { MonthRecord } from './month-record.ts';
 import { Status } from './status.ts';
 
@@ -43,7 +43,7 @@ export interface YearRecordsInput {
   readonly catalog: Catalog;
   readonly monthRecords: readonly MonthRecord[];
   readonly rows: readonly IndexRow[];
-  readonly settings: Pick<Settings, 'client' | 'firstMonth'>;
+  readonly settings: Pick<Profile, 'client' | 'firstMonth'>;
   readonly today: string;
 }
 

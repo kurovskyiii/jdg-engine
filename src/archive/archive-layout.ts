@@ -4,6 +4,7 @@ export enum SheetName {
   Checklist = 'Checklist',
   Summary = 'Summary',
   Adjustments = 'Adjustments',
+  Rules = 'Rules',
 }
 
 export enum FolderPath {

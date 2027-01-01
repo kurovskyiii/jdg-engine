@@ -4,7 +4,8 @@ import type { Extraction } from '../documents/document-kind.ts';
 import { UNKNOWN_PARTY } from '../documents/document-kind.ts';
 import { findCounterparty } from '../reading/find-counterparty.ts';
 import { partyName } from '../reading/read-party.ts';
-import type { Owner, Settings } from '../settings/settings.ts';
+import type { Profile } from '../settings/rules.ts';
+import type { Owner } from '../settings/settings.ts';
 import type { Invoice } from './invoice.ts';
 import { InvoiceSort } from './invoice.ts';
 
@@ -22,13 +23,22 @@ const checkIsSale = ({ seller }: Invoice, { nip, surname }: Owner): boolean =>
     ? new RegExp(surname, 'i').test(`${seller.name ?? ''} ${seller.text}`)
     : seller.nip === nip;
 
-function findParty(invoice: Invoice, isSale: boolean, { client, vendors }: Settings): string {
+function findParty(invoice: Invoice, isSale: boolean, { client, vendors }: Profile): string {
   const { buyer, seller, text } = invoice;
   const { name, text: block } = isSale ? buyer : seller;
-  if (isSale && client?.pattern.test(text)) {
-    return client.name;
-  }
+  const [named] =
+    isSale && client
+      ? [
+          findCounterparty(
+            [
+              client,
+            ],
+            text,
+          ),
+        ]
+      : [];
   return (
+    named ??
     findCounterparty(vendors, `${name ?? ''} ${block}`) ??
     (name === undefined ? findCounterparty(vendors, text) : partyName(name)) ??
     UNKNOWN_PARTY
@@ -53,7 +63,7 @@ function doubtsOf({ buyer, doubts = [], seller, sort }: Invoice, { nip }: Owner)
   ];
 }
 
-export function bookInvoice(invoice: Invoice, settings: Settings): Extraction {
+export function bookInvoice(invoice: Invoice, settings: Profile): Extraction {
   const { amount, currency, date, number, sort } = invoice;
   const isSale = checkIsSale(invoice, settings.owner);
   return {

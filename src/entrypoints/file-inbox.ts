@@ -1,7 +1,7 @@
 import { FolderPath } from '../archive/archive-layout.ts';
 import { buildCatalog } from '../catalog/build-catalog.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
-import { openFolder, openIndexBook } from '../integrations/drive-archive.ts';
+import { listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatIndex } from '../integrations/format-index.ts';
 import {
   appendIndexRow,
@@ -11,6 +11,7 @@ import {
 } from '../integrations/index-sheet.ts';
 import { gatherCrowdedTypes, renameArchived } from '../integrations/maintain-archive.ts';
 import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
+import { formatRules, readProfile, takeRulesChange } from '../integrations/rules-sheet.ts';
 import { knowArchive } from '../planning/know-archive.ts';
 import { planBatch } from '../planning/plan-batch.ts';
 import type { Settings } from '../settings/settings.ts';
@@ -78,15 +79,32 @@ function readInbox(
   return read;
 }
 
+function returnUnsorted(settings: Settings): void {
+  const inbox = openFolder(settings, {
+    path: FolderPath.Inbox,
+  });
+  const unsorted = openFolder(settings, {
+    path: FolderPath.Unsorted,
+  });
+  for (const file of listFiles(unsorted)) {
+    file.moveTo(inbox);
+  }
+}
+
 export function fileInbox(settings: Settings): void {
+  const book = openIndexBook(settings);
+  if (takeRulesChange(book)) {
+    formatRules(book);
+    returnUnsorted(settings);
+  }
   const files = takeInbox(settings);
   if (files.length === 0) {
     redrawIfStale(settings);
     return;
   }
   const read = readInbox(files, settings);
-  const book = openIndexBook(settings);
-  const catalog = buildCatalog(settings);
+  const profile = readProfile(book, settings);
+  const catalog = buildCatalog(profile);
   dropIndexRows(book, new Set(read.keys()));
   const planned = planBatch({
     catalog,
@@ -121,5 +139,5 @@ export function fileInbox(settings: Settings): void {
   }
   gatherCrowdedTypes(book, settings);
   formatIndex(book);
-  refreshChecklist(book, settings);
+  refreshChecklist(book, profile);
 }

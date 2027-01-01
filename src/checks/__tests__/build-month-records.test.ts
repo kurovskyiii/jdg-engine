@@ -339,10 +339,10 @@ describe('buildMonthRecords', () => {
       '2026-02',
     );
 
-    expect(record.statuses.act).toBe(Status.Bad);
+    expect(record.statuses.papers).toBe(Status.Bad);
     expect(record.statuses.status).toBe(Status.Ok);
     expect(record.issues).toEqual([]);
-    expect(monthOf([], '2026-03').statuses.act).toBe(Status.NotApplicable);
+    expect(monthOf([], '2026-03').statuses.papers).toBe(Status.NotApplicable);
   });
 
   it('counts what is missing before its due date as still to come', () => {
@@ -381,7 +381,7 @@ describe('buildMonthRecords', () => {
       today: '2026-02-10',
     });
 
-    expect(record?.statuses.act).toBe(Status.Pending);
+    expect(record?.statuses.papers).toBe(Status.Pending);
     expect(record?.statuses.zus).toBe(Status.Bad);
   });
 
@@ -398,7 +398,7 @@ describe('buildMonthRecords', () => {
 
     const { links } = monthOf(rows, '2026-02');
 
-    expect(links.act).toBe('https://drive.google.com/file/d/act-file/view');
+    expect(links.papers).toBe('https://drive.google.com/file/d/act-file/view');
     expect(links.dra).toBe('https://drive.google.com/file/d/dra-pdf/view');
     expect(monthOf([], '2026-03').links).toEqual({});
   });

@@ -4,13 +4,8 @@ import { Section } from '../../archive/section.ts';
 import { checkCounts } from '../../documents/accounting.ts';
 import { DocType } from '../../documents/doc-type.ts';
 import { Money } from '../../documents/document-kind.ts';
-import {
-  environmentOf,
-  SAMPLE_ENTRIES,
-  SETTINGS_WITHOUT_CLIENT,
-} from '../../settings/__tests__/settings.fixtures.ts';
-import { parseSettings } from '../../settings/settings.ts';
-import { buildCatalog } from '../build-catalog.ts';
+import { SETTINGS_WITHOUT_CLIENT } from '../../settings/__tests__/settings.fixtures.ts';
+import { buildCatalog, typesWithMoney } from '../build-catalog.ts';
 import { SAMPLE_CATALOG } from './sample-catalog.fixtures.ts';
 
 const income = 'Periods/2026/01/Income';
@@ -109,25 +104,17 @@ describe('the catalogue', () => {
     const plain = buildCatalog(SETTINGS_WITHOUT_CLIENT);
 
     expect(plain.kinds.every(({ types }) => types.length > 0)).toBe(true);
-    expect(plain.kinds.flatMap(({ types }) => types)).not.toContain(DocType.Act);
+    expect(plain.kinds.flatMap(({ types }) => types)).not.toContain('Act');
     expect(plain.forms.findIndex(({ form }) => form.id === 'EXPENSE_INVOICE')).toBeGreaterThan(
       plain.forms.findIndex(({ form }) => form.id === 'VENDOR_PRIVACY'),
     );
   });
 
-  it('expects no act and no tax certificate of a client who owes neither', () => {
-    const { kinds } = buildCatalog(
-      parseSettings(
-        environmentOf(
-          SAMPLE_ENTRIES.filter(
-            ([key]) => key !== 'JDG_CLIENT_CONTRACT' && key !== 'JDG_CLIENT_TAX_CERTIFICATE',
-          ),
-        ),
-      ),
-    );
-    const types = kinds.flatMap((kind) => kind.types);
+  it('tells the types whose money it counts, and no others', () => {
+    const types = typesWithMoney(SETTINGS_WITHOUT_CLIENT);
 
-    expect(types).not.toContain(DocType.Act);
-    expect(types).not.toContain(DocType.NonresidentTax);
+    expect(types.has(DocType.Invoice)).toBe(true);
+    expect(types.has(DocType.Dra)).toBe(true);
+    expect(types.has('Contract')).toBe(false);
   });
 });

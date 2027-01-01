@@ -4,7 +4,10 @@ import { parse } from 'acorn';
 
 import { bundle } from '../../scripts/build.ts';
 import { inboxDocuments } from '../../src/documents/__tests__/sample-documents.fixtures.ts';
-import { SAMPLE_ENVIRONMENT } from '../../src/settings/__tests__/settings.fixtures.ts';
+import {
+  SAMPLE_ENVIRONMENT,
+  SAMPLE_RULE_CELLS,
+} from '../../src/settings/__tests__/settings.fixtures.ts';
 import { AppsScriptFake } from '../support/apps-script-fake.ts';
 import { dropIntoInbox } from '../support/scenarios.ts';
 
@@ -46,6 +49,7 @@ describe('the engine from an empty Drive', () => {
       'Checklist',
       'Summary',
       'Adjustments',
+      'Rules',
     ]);
     expect(fake.triggers).toEqual([
       'processInbox every 15m',
@@ -67,6 +71,30 @@ describe('the engine from an empty Drive', () => {
     expect(fake.triggers).toContain('monthlyCheck day 21 9h');
     expect(fake.triggers).toHaveLength(4);
     expect(fake.logs.at(-1)).toBe('Triggers rebuilt from the schedule.');
+  });
+
+  it('processInbox reads the rules of the owner and marks the one it cannot', () => {
+    const rules = fake.book()?.getSheetByName('Rules');
+    for (const cells of SAMPLE_RULE_CELLS.slice(1)) {
+      rules?.appendRow(cells);
+    }
+    rules?.appendRow([
+      'Letter of thanks',
+      'Invoice',
+      'Acme',
+    ]);
+
+    fake.run('processInbox');
+
+    const statuses = (fake.sheet('Rules') ?? []).map((row) => row.at(-1));
+    expect(statuses[0]).toBe('Status');
+    expect(new Set(statuses.slice(1, -1))).toEqual(
+      new Set([
+        '✓',
+      ]),
+    );
+    expect(statuses.at(-1)).toBe('Invoice is read by the engine itself');
+    expect(fake.sheet('Checklist')?.[1]?.[0]).toContain('rules to correct: 1');
   });
 
   it('processInbox files the documents and indexes them', () => {
@@ -247,6 +275,34 @@ describe('the engine from an empty Drive', () => {
     fake.run('processInbox');
 
     expect(fake.placedFiles()).toContain('JDG/Contracts/Acme/Acts/2026-01-07_Acme_Act-07.pdf');
+  });
+
+  it('a new rule files what nobody could tell before', () => {
+    expect(fake.placedFiles()).toContain('JDG/_Unsorted/photo.pdf');
+
+    dropIntoInbox(fake, [
+      {
+        ext: 'pdf',
+        fallbackDate: '2026-02-20',
+        id: 'insurance',
+        name: 'scan.pdf',
+        text: 'Polisa ubezpieczenia Blue Umbrella Warszawa, 5 lutego 2026',
+      },
+    ]);
+    fake.run('processInbox');
+
+    expect(fake.placedFiles()).toContain('JDG/_Unsorted/scan.pdf');
+
+    fake.book()?.getSheetByName('Rules')?.appendRow([
+      'Polisa; Blue Umbrella',
+      'Policy',
+      'Umbrella',
+      'Company/Insurance',
+    ]);
+    fake.run('processInbox');
+
+    expect(fake.placedFiles()).toContain('JDG/Company/Insurance/2026-02-05_Umbrella_Policy.pdf');
+    expect(fake.placedFiles()).toContain('JDG/_Unsorted/photo.pdf');
   });
 
   it('forgetTrashed marks a file moved to the trash as deleted', () => {

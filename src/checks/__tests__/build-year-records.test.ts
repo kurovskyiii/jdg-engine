@@ -24,6 +24,7 @@ const DOCUMENTS: readonly IndexRow[] = [
   rowOf({
     date: '2026-03-01',
     docType: 'Invoice',
+    folder: 'Periods/2026/03/Income',
     party: 'Acme',
   }),
   rowOf({
@@ -97,7 +98,7 @@ describe('buildYearRecords', () => {
       '2026: no PIT-36',
     ]);
     expect(year2026(without('Nonresident-Tax'), '2027-04-02')?.documents).toContainEqual({
-      label: 'tax certificate from the client',
+      label: 'Nonresident-Tax (Tax-Abroad)',
       status: Status.Warn,
     });
   });
@@ -108,7 +109,7 @@ describe('buildYearRecords', () => {
     );
 
     expect(year2026(rows, '2027-06-01')?.documents).toContainEqual({
-      label: 'tax certificate from the client',
+      label: 'Nonresident-Tax (Tax-Abroad)',
       status: Status.NotApplicable,
     });
   });

@@ -5,7 +5,7 @@ import type { DocumentKey, MonthRecord } from '../checks/month-record.ts';
 import { Status } from '../checks/status.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import { firstDayOf } from './month-date.ts';
-import type { Column } from './sheet-table.ts';
+import type { Column, Table } from './sheet-table.ts';
 import {
   Align,
   Color,
@@ -111,7 +111,7 @@ const tickColumn = ({ label, status, document }: DocumentCell): Column<MonthReco
   width: UPP_WIDTH,
 });
 
-const COLUMNS: readonly Column<MonthRow>[] = [
+const columnsWith = (papersLabel: string): readonly Column<MonthRow>[] => [
   {
     align: Align.Left,
     format: MONTH_FORMAT,
@@ -129,9 +129,9 @@ const COLUMNS: readonly Column<MonthRow>[] = [
     ({ invoiced }) => invoiced,
   ),
   tickColumn({
-    document: 'act',
-    label: 'Act',
-    status: 'act',
+    document: 'papers',
+    label: papersLabel,
+    status: 'papers',
   }),
   moneyColumn(
     {
@@ -260,8 +260,12 @@ const notesOf = ({ issues, pending, keepUntil, year }: YearRecord): string =>
     `keep until ${keepUntil}`,
   ].join('; ');
 
-function yearCells(record: YearRecord, months: readonly MonthRecord[]): (number | string)[] {
-  return COLUMNS.map(({ label }, index) => {
+function yearCells(
+  record: YearRecord,
+  months: readonly MonthRecord[],
+  columns: readonly Column<MonthRow>[],
+): (number | string)[] {
+  return columns.map(({ label }, index) => {
     if (index === 0) {
       return record.year;
     }
@@ -278,12 +282,16 @@ function yearCells(record: YearRecord, months: readonly MonthRecord[]): (number 
 
 // Why: a year stands below the months with its totals and tells whether it may be closed, which also
 // takes its year-end documents; the next free row after the years is returned.
-function writeYears(sheet: Sheet, row: number, { records, years }: Checklist): number {
-  const statusColumn = COLUMNS.findIndex(({ label }) => label === 'Status') + 1;
+function writeYears(
+  sheet: Sheet,
+  row: number,
+  { columns, records, years }: Checklist & Pick<Table<MonthRow>, 'columns'>,
+): number {
+  const statusColumn = columns.findIndex(({ label }) => label === 'Status') + 1;
   writeHeader(
     sheet,
     row,
-    COLUMNS.map(({ label }, index) => {
+    columns.map(({ label }, index) => {
       if (index === 0) {
         return 'Year';
       }
@@ -293,11 +301,12 @@ function writeYears(sheet: Sheet, row: number, { records, years }: Checklist): n
   years.forEach((record, index) => {
     const at = row + 1 + index;
     sheet
-      .getRange(at, 1, 1, COLUMNS.length)
+      .getRange(at, 1, 1, columns.length)
       .setValues([
         yearCells(
           record,
           records.filter(({ month }) => yearOf(month) === record.year),
+          columns,
         ),
       ])
       .setBackground(Color.Total);
@@ -312,33 +321,46 @@ function writeYears(sheet: Sheet, row: number, { records, years }: Checklist): n
   return row + years.length + GAP;
 }
 
+// Why: one column shows the owner's own monthly papers, under their name when they are of one type.
+function papersLabelOf(types: readonly string[]): string {
+  const [only, ...others] = new Set(types);
+  return only !== undefined && others.length === 0 ? only : 'Papers';
+}
+
 export interface Checklist {
   readonly checkedAt: string;
   readonly integrity: readonly string[] | undefined;
+  readonly paperTypes: readonly string[];
   readonly records: readonly MonthRow[];
   readonly unchecked: number;
+  readonly unreadRules: number;
   readonly unsorted: number;
   readonly years: readonly YearRecord[];
 }
 
 export function writeChecklistSheet(book: Book, checklist: Checklist): void {
-  const { records, unchecked, unsorted, integrity, checkedAt } = checklist;
+  const { records, unchecked, unreadRules, unsorted, integrity, checkedAt } = checklist;
+  const columns = columnsWith(papersLabelOf(checklist.paperTypes));
   const integrityNote =
     integrity === undefined
       ? 'integrity checked on the 21st'
       : `integrity problems: ${integrity.length}`;
+  const rulesNote = unreadRules > 0 ? `rules to correct: ${unreadRules}   ·   ` : '';
   const sheet = clearSheet(book, {
     name: SheetName.Checklist,
-    subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   files to check: ${unchecked}   ·   ${integrityNote}   ·   ${LEGEND}`,
+    subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   files to check: ${unchecked}   ·   ${rulesNote}${integrityNote}   ·   ${LEGEND}`,
     title: 'JDG · Checklist',
   });
   const table = {
-    columns: COLUMNS,
+    columns,
     headerRow: HEADER_ROW,
     rows: records,
   };
   writeTable(sheet, table);
-  const after = writeYears(sheet, HEADER_ROW + records.length + GAP, checklist);
+  const after = writeYears(sheet, HEADER_ROW + records.length + GAP, {
+    ...checklist,
+    columns,
+  });
   if (integrity && integrity.length > 0) {
     sheet
       .getRange(after, 1)
