@@ -3,7 +3,7 @@ import { nameDocumentFile } from './document-file-name.ts';
 import { fileEntry } from './file-entry.ts';
 import type { NameRegistry } from './name-registry.ts';
 import type { FoundEntry, WorkEntry } from './plan-entry.ts';
-import { EntryStatus, stemOf } from './plan-entry.ts';
+import { checkIsArchived, stemOf } from './plan-entry.ts';
 import { typeFolderOf } from './type-folders.ts';
 import { unsortEntry } from './unsort-entry.ts';
 
@@ -35,7 +35,7 @@ export function nameMainDocuments(
 }
 
 function nameAfterMain(entry: FoundEntry, main: WorkEntry, suffix: string): boolean {
-  if (!main.fileName || main.status !== EntryStatus.Filed) {
+  if (!main.fileName || !checkIsArchived(main.status)) {
     unsortEntry(entry, 'main document not filed');
     return false;
   }

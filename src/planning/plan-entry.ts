@@ -3,10 +3,15 @@ import type { Figures } from '../documents/figures.ts';
 
 export enum EntryStatus {
   Filed = 'filed',
+  Check = 'check',
   Unsorted = 'unsorted',
   Duplicate = 'duplicate',
   Deleted = 'deleted',
 }
+
+// Why: a document with a field left to check is filed like any other and waits in its place.
+export const checkIsArchived = (status: string): boolean =>
+  status === EntryStatus.Filed || status === EntryStatus.Check;
 
 export enum SpecialRule {
   Unsorted = 'UNSORTED',
@@ -26,10 +31,18 @@ export interface KnownInvoice {
   readonly party: string;
 }
 
+export interface KnownDeclaration {
+  readonly amount: number;
+  readonly party: string;
+  readonly period: string;
+}
+
 export interface KnownArchive {
+  readonly declarations: readonly KnownDeclaration[];
   readonly groups: ReadonlyMap<string, KnownGroup>;
   readonly hashes: ReadonlyMap<string, string>;
   readonly invoices: readonly KnownInvoice[];
+  readonly paid: ReadonlySet<string>;
   readonly paths: ReadonlySet<string>;
 }
 

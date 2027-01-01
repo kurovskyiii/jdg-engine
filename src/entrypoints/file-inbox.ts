@@ -15,7 +15,7 @@ import { planBatch } from '../planning/plan-batch.ts';
 import { FolderPath } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 import { extensionOf } from '../text/extension-of.ts';
-import { refreshChecklist } from './run-checks.ts';
+import { redrawIfStale, refreshChecklist } from './run-checks.ts';
 
 type File = GoogleAppsScript.Drive.File;
 
@@ -81,6 +81,7 @@ function readInbox(
 export function fileInbox(settings: Settings): void {
   const files = takeInbox(settings);
   if (files.length === 0) {
+    redrawIfStale(settings);
     return;
   }
   const read = readInbox(files, settings);

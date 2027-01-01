@@ -1,5 +1,5 @@
 import type { Rename, WorkEntry } from './plan-entry.ts';
-import { EntryStatus, pathOf, stemOf } from './plan-entry.ts';
+import { checkIsArchived, pathOf, stemOf } from './plan-entry.ts';
 
 const numberedNote = (number: number): string =>
   `same name as another document, numbered _${number}`;
@@ -24,7 +24,7 @@ function renameHolder(
       to: `${base}_1`,
     };
   }
-  if (holder.status === EntryStatus.Filed) {
+  if (checkIsArchived(holder.status)) {
     taken.delete(pathOf(holder));
     holder.fileName = `${base}_1${extension}`;
     holder.notes.push(numberedNote(1));
@@ -49,6 +49,7 @@ export function createNameRegistry(knownPaths: ReadonlySet<string>): NameRegistr
       const base = stemOf(entry.fileName);
       const extension = entry.fileName.slice(base.length);
       const holder = taken.get(pathOf(entry));
+      const isNumbered = taken.has(`${entry.folder}/${base}_1${extension}`);
       let number = 1;
       if (holder) {
         const original = {
@@ -56,9 +57,15 @@ export function createNameRegistry(knownPaths: ReadonlySet<string>): NameRegistr
         };
         number = 2;
         entry.fileName = `${base}_2${extension}`;
-        if (!taken.has(`${entry.folder}/${base}_1${extension}`)) {
+        if (!isNumbered) {
           entry.renameKnown = renameHolder(holder, original, taken) ?? entry.renameKnown;
         }
+      }
+      // Why: once two documents became _1 and _2 the plain name is free again, and the next one of the
+      // same name is their _3.
+      if (!holder && isNumbered) {
+        number = 2;
+        entry.fileName = `${base}_2${extension}`;
       }
       while (taken.has(pathOf(entry))) {
         number += 1;

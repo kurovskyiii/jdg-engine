@@ -1,11 +1,13 @@
 import { DatePattern, findDate } from '../../calendar/iso-date.ts';
-import { previousMonth, yearOf } from '../../calendar/month.ts';
+import { yearOf } from '../../calendar/month.ts';
 import { checkIsPolishMonthName, yearMonth } from '../../calendar/month-names.ts';
 import { parseMoney } from '../../text/parse-money.ts';
 import type { DocumentRule } from '../document-rule.ts';
-import { Section } from '../document-rule.ts';
+import { Need, Section } from '../document-rule.ts';
 import { parsePit5Figures } from '../parse-pit5-figures.ts';
+import { findLetterDate } from './letter-date.ts';
 import { placeInFolder, placeInPeriod, placeInYear } from './placement.ts';
+import { taxReturnRules } from './tax-return-rules.ts';
 
 const COMPANY_TAX = 'Company/Tax';
 const YEAR = /^\d{4}$/;
@@ -56,6 +58,9 @@ const kpirBookRule: DocumentRule = {
     };
   },
   id: 'KPIR_BOOK',
+  needs: [
+    Need.Period,
+  ],
   party: 'JDG',
   place: (found) =>
     YEAR.test(found.period ?? '') ? placeInYear(found) : placeInPeriod(Section.Pit)(found),
@@ -69,59 +74,52 @@ const kpirBookRule: DocumentRule = {
   },
 };
 
+// Why: a program that is not InFakt heads the same calculation without the old form's name.
+function calculationMonth(text: string): string | undefined {
+  const [, name = '', year = ''] =
+    /\(dawniej PIT-5\) ([A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]+) (20\d\d)/.exec(text) ?? [];
+  return name ? yearMonth(year, name) : bookMonths(text)[0];
+}
+
 const pit5Rule: DocumentRule = {
   docType: 'PIT-5',
   extensions: [
     'pdf',
   ],
   extract: ({ text }) => {
-    const month = /\(dawniej PIT-5\) (?<mn>[A-Za-ząćęłńóśźżĄĆĘŁŃÓŚŹŻ]+) (?<y>20\d\d)/.exec(
-      text,
-    )?.groups;
+    const data = parsePit5Figures(text);
+    const amount = parseMoney(
+      /(?:Nale[zż]na zaliczka za miesi[aą]c|Kwota do zap[lł]aty)[^0-9]{0,40}([\d ]+,\d\d)/i.exec(
+        text,
+      )?.[1],
+    );
     return {
-      amount: parseMoney(
-        /Nale[zż]na zaliczka za miesi[aą]c[^0-9]{0,40}([\d ]+,\d\d)/i.exec(text)?.[1],
-      ),
-      data: parsePit5Figures(text),
-      period: month ? yearMonth(month.y ?? '', month.mn ?? '') : undefined,
+      amount,
+      data,
+      doubts: [
+        ...(amount === undefined
+          ? [
+              'tax due not read',
+            ]
+          : []),
+        ...(data === undefined
+          ? [
+              'income figures not read',
+            ]
+          : []),
+      ],
+      period: calculationMonth(text),
     };
   },
   id: 'PIT5_CALC',
+  needs: [
+    Need.Period,
+  ],
   party: 'US',
   place: placeInPeriod(Section.Pit),
   when: {
     all: [
       /Obliczanie zaliczki na podatek dochodowy/i,
-    ],
-  },
-};
-
-const autopayRule: DocumentRule = {
-  docType: 'PIT-Payment',
-  extensions: [
-    'pdf',
-  ],
-  extract: ({ text }) => {
-    const date = findDate(text, [
-      /z[lł]o[zż]enia zlecenia p[lł]atniczego: (?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)/,
-    ]);
-    const declaration = /Deklaracja: (\d\d)M(\d\d)/.exec(text);
-    const period = declaration
-      ? `20${declaration[1]}-${declaration[2]}`
-      : date && previousMonth(date);
-    return {
-      amount: parseMoney(/Kwota ca[lł]kowita: ([\d ]+,\d\d)/.exec(text)?.[1]),
-      date,
-      period,
-    };
-  },
-  id: 'PIT_PAYMENT_AUTOPAY',
-  party: 'US',
-  place: placeInPeriod(Section.Pit),
-  when: {
-    all: [
-      /Autopay/,
-      /Symbol: PIT/,
     ],
   },
 };
@@ -140,6 +138,9 @@ export const taxRules: readonly DocumentRule[] = [
       period: /za rok (20\d\d)/i.exec(text)?.[1],
     }),
     id: 'KPIR_SUMMARY',
+    needs: [
+      Need.Period,
+    ],
     party: 'JDG',
     place: placeInYear,
     when: {
@@ -148,46 +149,46 @@ export const taxRules: readonly DocumentRule[] = [
       ],
     },
   },
-  {
-    docType: 'PIT-36',
-    extensions: [
-      'pdf',
-    ],
-    extract: () => ({
-      notes: [
-        'tax year = previous year of filing date',
-      ],
-    }),
-    id: 'PIT36',
-    party: 'US',
-    periodFromDate: (date) => String(Number(yearOf(date)) - 1),
-    place: placeInYear,
-    when: {
-      all: [
-        /PIT-36 \(\d+\)/,
-      ],
-    },
-  },
+  ...taxReturnRules,
   pit5Rule,
-  autopayRule,
   {
     docType: 'CFR-1',
     extensions: [
       'pdf',
     ],
     extract: ({ text }) => ({
-      date: findDate(text, [
-        /WARSZAWA, (?<d>\d\d)\.(?<m>\d\d)\.(?<y>20\d\d)/,
-        DatePattern.dayMonthYear,
-      ]),
+      date: findLetterDate(text),
     }),
     id: 'CFR1',
+    needs: [
+      Need.Date,
+    ],
     party: 'US',
     place: placeInFolder(COMPANY_TAX),
     when: {
       all: [
         /CFR-1/,
         /ZA[SŚ]WIADCZENIE O MIEJSCU ZAMIESZKANIA/i,
+      ],
+    },
+  },
+  {
+    docType: 'No-Arrears-Certificate',
+    extensions: [
+      'pdf',
+    ],
+    extract: ({ text }) => ({
+      date: findLetterDate(text),
+    }),
+    id: 'US_NO_ARREARS',
+    needs: [
+      Need.Date,
+    ],
+    party: 'US',
+    place: placeInFolder(COMPANY_TAX),
+    when: {
+      all: [
+        /ZA[SŚ]WIADCZENIE O NIEZALEGANIU W PODATKACH/i,
       ],
     },
   },

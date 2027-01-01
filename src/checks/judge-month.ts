@@ -91,11 +91,15 @@ function judgeDiff({ diffPct }: MonthFigures, { client }: Judgement): Verdict {
   ];
 }
 
-function judgeExpenses({ expenses: { issues, total } }: MonthFigures): Verdict {
-  if (issues.length > 0) {
+function judgeExpenses({ expenses: { issues, total }, unchecked }: MonthFigures): Verdict {
+  const doubts = unchecked.expenses;
+  if (issues.length > 0 || doubts.length > 0) {
     return [
-      Status.Bad,
-      issues.join('; '),
+      issues.length > 0 ? Status.Bad : Status.Warn,
+      [
+        ...issues,
+        ...doubts,
+      ].join('; '),
     ];
   }
   return [
@@ -211,6 +215,7 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
       : []),
     ...problemOf(pit),
     ...problemOf(health),
+    ...figures.unchecked.other,
   ];
   // Why: an act is signed on paper, often months later, so it is shown but never fails a month.
   const judged = [
@@ -224,6 +229,9 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     pit,
     health,
   ].map(([status]) => status);
+  if (figures.unchecked.other.length > 0) {
+    judged.push(Status.Warn);
+  }
   const statuses: MonthStatuses = {
     act: act[0],
     diff: diff[0],

@@ -316,19 +316,20 @@ export interface Checklist {
   readonly checkedAt: string;
   readonly integrity: readonly string[] | undefined;
   readonly records: readonly MonthRow[];
+  readonly unchecked: number;
   readonly unsorted: number;
   readonly years: readonly YearRecord[];
 }
 
 export function writeChecklistSheet(book: Book, checklist: Checklist): void {
-  const { records, unsorted, integrity, checkedAt } = checklist;
+  const { records, unchecked, unsorted, integrity, checkedAt } = checklist;
   const integrityNote =
     integrity === undefined
       ? 'integrity checked on the 21st'
       : `integrity problems: ${integrity.length}`;
   const sheet = clearSheet(book, {
     name: SheetName.Checklist,
-    subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   ${integrityNote}   ·   ${LEGEND}`,
+    subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   files to check: ${unchecked}   ·   ${integrityNote}   ·   ${LEGEND}`,
     title: 'JDG · Checklist',
   });
   const table = {

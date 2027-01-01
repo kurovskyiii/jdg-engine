@@ -39,5 +39,9 @@ export const monthRecordOf = (month: string, status: Status): MonthRecord => ({
     upp: status,
     zus: status,
   },
+  unchecked: {
+    expenses: [],
+    other: [],
+  },
   zusPaid: 0,
 });

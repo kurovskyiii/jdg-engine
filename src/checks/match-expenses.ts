@@ -1,4 +1,5 @@
 import { monthOf } from '../calendar/month.ts';
+import { UNKNOWN_PARTY } from '../documents/document-rule.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import type { IndexRow } from './index-row.ts';
 
@@ -34,12 +35,19 @@ const daysBetween = (a: IndexRow, b: IndexRow): number =>
   Math.abs(Date.parse(a.date) - Date.parse(b.date)) / DAY_MS;
 
 const checkIsNear = (payment: IndexRow, invoice: IndexRow): boolean =>
-  payment.party === invoice.party && daysBetween(payment, invoice) <= PAIR_DAYS;
+  daysBetween(payment, invoice) <= PAIR_DAYS;
+
+const checkIsSameParty = (payment: IndexRow, invoice: IndexRow): boolean =>
+  payment.party === invoice.party;
 
 const TESTS: readonly ((payment: IndexRow, invoice: IndexRow) => boolean)[] = [
-  (payment, invoice) => Math.abs(sumOf(payment) - sumOf(invoice)) < CENT,
+  (payment, invoice) =>
+    checkIsSameParty(payment, invoice) && Math.abs(sumOf(payment) - sumOf(invoice)) < CENT,
+  // Why: a card or a payment service hides who was paid, and the amount still tells.
+  (payment, invoice) =>
+    payment.party === UNKNOWN_PARTY && Math.abs(sumOf(payment) - sumOf(invoice)) < CENT,
   // Why: some layouts hide the total, and such an invoice belongs to the nearest payment left.
-  (_, invoice) => !invoice.amount,
+  (payment, invoice) => checkIsSameParty(payment, invoice) && !invoice.amount,
 ];
 
 function pairUp(payments: readonly IndexRow[], invoices: readonly IndexRow[]): Pair[] {

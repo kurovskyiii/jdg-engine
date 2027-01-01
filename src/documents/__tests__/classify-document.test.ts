@@ -64,7 +64,6 @@ describe('classifyDocument', () => {
 
     expect(found?.notes).toEqual([
       'date from file metadata',
-      'tax year = previous year of filing date',
     ]);
     expect(found?.confidence).toBe(Confidence.High);
   });

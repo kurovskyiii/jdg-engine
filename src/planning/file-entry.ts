@@ -1,8 +1,12 @@
 import type { Classification } from '../documents/document-rule.ts';
+import { Confidence } from '../documents/document-rule.ts';
+import { findDoubts } from '../documents/find-doubts.ts';
 import type { WorkEntry } from './plan-entry.ts';
 import { EntryStatus } from './plan-entry.ts';
 
 export function fileEntry(entry: WorkEntry, found: Classification): void {
+  const doubts = findDoubts(found);
+  const isClear = doubts.length === 0;
   entry.date = found.date;
   entry.period = found.period;
   entry.amount = found.amount;
@@ -11,11 +15,12 @@ export function fileEntry(entry: WorkEntry, found: Classification): void {
   entry.party = found.party;
   entry.docType = found.docType;
   entry.group = found.group;
-  entry.confidence = found.confidence;
+  entry.confidence = isClear ? found.confidence : Confidence.Low;
   entry.data = found.data;
   entry.notes = [
+    ...doubts.map((doubt) => `check: ${doubt}`),
     ...entry.notes,
     ...found.notes,
   ];
-  entry.status = EntryStatus.Filed;
+  entry.status = isClear ? EntryStatus.Filed : EntryStatus.Check;
 }

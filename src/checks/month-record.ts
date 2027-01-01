@@ -1,3 +1,4 @@
+import type { Unchecked } from './find-unchecked.ts';
 import type { HealthBase } from './health-base.ts';
 import type { MonthExpenses } from './match-expenses.ts';
 import type { Status } from './status.ts';
@@ -32,6 +33,7 @@ export interface MonthFigures {
   readonly pit5: number;
   readonly pitPaid: number;
   readonly received: number;
+  readonly unchecked: Unchecked;
   readonly zusPaid: number;
 }
 

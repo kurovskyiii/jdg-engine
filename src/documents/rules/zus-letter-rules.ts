@@ -2,7 +2,9 @@ import { DatePattern, findDate } from '../../calendar/iso-date.ts';
 import type { Owner } from '../../settings/settings.ts';
 import { parseMoney } from '../../text/parse-money.ts';
 import type { DocumentRule } from '../document-rule.ts';
+import { Need } from '../document-rule.ts';
 import { dateGroup } from './group-key.ts';
+import { findLetterDate } from './letter-date.ts';
 import { placeInFolder, placeInYear } from './placement.ts';
 
 const COMPANY_ZUS = 'Company/ZUS';
@@ -89,11 +91,14 @@ const annualInfoRule: DocumentRule = {
     period: /na 31 grudnia (20\d\d)/.exec(text)?.[1],
   }),
   id: 'ZUS_ANNUAL_INFO',
+  needs: [
+    Need.Period,
+  ],
   party: 'ZUS',
   place: placeInYear,
   when: {
     all: [
-      /ustalili[sś]my na Pana koncie saldo/i,
+      /ustalili[sś]my na (?:Pana|Pani|Pa[nń]stwa) koncie saldo/i,
     ],
   },
 };
@@ -105,19 +110,42 @@ const healthOverpaymentRule: DocumentRule = {
   ],
   extract: ({ text }) => ({
     amount: parseMoney(/w wysoko[sś]ci:? ?([\d ]+,\d\d) ?z[lł]/i.exec(text)?.[1]),
-    date: findDate(text, [
-      DatePattern.dayMonthWordYear,
-      DatePattern.dayMonthYear,
-    ]),
+    date: findLetterDate(text),
     period: /zdrowotne za rok (20\d\d)/i.exec(text)?.[1],
   }),
   group: dateGroup('ZUSIN'),
   id: 'ZUS_HEALTH_OVERPAYMENT',
+  needs: [
+    Need.Amount,
+    Need.Date,
+    Need.Period,
+  ],
   party: 'ZUS',
   place: placeInYear,
   when: {
     all: [
       /rocznej nadp[lł]aty sk[lł]adki na ubezpieczenie zdrowotne/i,
+    ],
+  },
+};
+
+const noArrearsRule: DocumentRule = {
+  docType: 'No-Arrears-Certificate',
+  extensions: [
+    'pdf',
+  ],
+  extract: ({ text }) => ({
+    date: findLetterDate(text),
+  }),
+  id: 'ZUS_NO_ARREARS',
+  needs: [
+    Need.Date,
+  ],
+  party: 'ZUS',
+  place: placeInFolder(COMPANY_ZUS),
+  when: {
+    all: [
+      /ZA[SŚ]WIADCZENIE O NIEZALEGANIU W OP[LŁ]ACANIU SK[LŁ]ADEK/i,
     ],
   },
 };
@@ -128,19 +156,18 @@ const letterRule = (owner: Owner): DocumentRule => ({
     'pdf',
   ],
   extract: ({ text }) => ({
-    date: findDate(text, [
-      /(?:Warszawa|Piaseczno),? (?<d>\d\d)\.(?<m>\d\d)\.(?<y>20\d\d)/,
-      DatePattern.dayMonthWordYear,
-      DatePattern.dayMonthYear,
-    ]),
+    date: findLetterDate(text),
   }),
   group: dateGroup('ZUSIN'),
   id: 'ZUS_LETTER',
+  needs: [
+    Need.Date,
+  ],
   party: 'ZUS',
   place: placeInFolder(COMPANY_ZUS),
   when: {
     all: [
-      /Szanowny Panie/i,
+      /Szanown[yai] Pa(?:nie|ni|[nń]stwo)/i,
       new RegExp(`${owner.nip}|${owner.surname}`),
     ],
     any: [
@@ -158,5 +185,6 @@ export const zusLetterRules = (owner: Owner): DocumentRule[] => [
   letterXmlRule,
   annualInfoRule,
   healthOverpaymentRule,
+  noArrearsRule,
   letterRule(owner),
 ];

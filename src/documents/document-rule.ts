@@ -14,6 +14,17 @@ export enum Section {
   Expenses = 'Expenses',
 }
 
+// Why: a field a document must have; one that was not read is shown for checking, never guessed
+// in silence.
+export enum Need {
+  Amount = 'amount',
+  Date = 'date',
+  Party = 'party',
+  Period = 'period',
+}
+
+export const UNKNOWN_PARTY = 'Unknown';
+
 export interface RuleInput {
   readonly ext: string;
   readonly isScan?: boolean;
@@ -28,6 +39,8 @@ export interface Extraction {
   readonly data?: Figures | undefined;
   readonly date?: string | undefined;
   readonly docType?: string | undefined;
+  readonly doubts?: readonly string[];
+  readonly isPeriodAssumed?: boolean;
   readonly key?: string | undefined;
   readonly notes?: readonly string[];
   readonly number?: string | undefined;
@@ -61,7 +74,9 @@ export interface Classification {
   data: Figures | undefined;
   date: string | undefined;
   docType: string | undefined;
+  readonly doubts: readonly string[];
   group: string | undefined;
+  readonly isPeriodAssumed: boolean;
   key: string | undefined;
   notes: string[];
   number: string | undefined;
@@ -79,6 +94,7 @@ export interface DocumentRule {
   readonly group?: (found: Classification) => string;
   readonly id: string;
   readonly isSecondary?: boolean;
+  readonly needs?: readonly Need[];
   readonly party?: string;
   readonly periodFromDate?: (date: string) => string;
   readonly place: (found: Placement) => string;

@@ -8,12 +8,14 @@ export interface MonthlyReportInput {
   readonly link: string;
   readonly month: string;
   readonly records: readonly MonthRecord[];
+  readonly unchecked: number;
   readonly unsorted: number;
 }
 
 export function writeMonthlyReport({
   records,
   month,
+  unchecked,
   unsorted,
   integrity,
   link,
@@ -24,12 +26,14 @@ export function writeMonthlyReport({
     : [
         `no data for ${month}`,
       ];
-  const isOk = record?.statuses.status === Status.Ok && !unsorted && integrity.length === 0;
+  const isOk =
+    record?.statuses.status === Status.Ok && !unsorted && !unchecked && integrity.length === 0;
   const mark = isOk ? '✅' : '❌';
   const lines = [
     `Status: ${mark}`,
     `Period: ${month}`,
     `Unsorted files: ${unsorted}`,
+    `Files to check: ${unchecked}`,
     `Integrity problems: ${integrity.length || '-'}`,
   ];
   if (!isOk && issues.length > 0) {
@@ -39,7 +43,8 @@ export function writeMonthlyReport({
     lines.push('', 'Integrity:', ...bulleted(integrity));
   }
   lines.push('', `Checklist: ${link}`);
-  const count = (isOk ? 0 : issues.length) + (unsorted ? 1 : 0) + integrity.length;
+  const count =
+    (isOk ? 0 : issues.length) + (unsorted ? 1 : 0) + (unchecked ? 1 : 0) + integrity.length;
   return {
     body: lines.join('\n'),
     subject: `${mark} JDG - Monthly / ${month}${isOk ? '' : ` · ${pluralize(count, 'issue')}`}`,

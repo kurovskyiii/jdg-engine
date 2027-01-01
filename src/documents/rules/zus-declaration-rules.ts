@@ -2,7 +2,7 @@ import { DatePattern, findDate } from '../../calendar/iso-date.ts';
 import { FolderPath } from '../../settings/archive-layout.ts';
 import type { Owner } from '../../settings/settings.ts';
 import type { DocumentRule } from '../document-rule.ts';
-import { Section } from '../document-rule.ts';
+import { Need, Section } from '../document-rule.ts';
 import { DRA_TOTAL, parseDraFigures } from '../parse-dra-figures.ts';
 import { draGroup } from './group-key.ts';
 import { placeInFolder, placeInPeriod } from './placement.ts';
@@ -57,13 +57,20 @@ const keduRule: DocumentRule = {
         text,
       );
     const total = DRA_TOTAL.exec(text)?.[1];
+    const data = parseDraFigures(text);
     return {
       amount: total === undefined ? undefined : Number(total),
-      data: parseDraFigures(text),
+      data,
       date: findDate(text, [
         /<XIII>\s?<p1>(?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)/,
         /data_utworzenia_KEDU>(?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)/,
       ]),
+      doubts:
+        data === undefined || total === undefined
+          ? [
+              'declared amounts not read',
+            ]
+          : [],
       key: id?.[1],
       period: id?.[2],
       variant: correction(id?.[1]),
@@ -71,6 +78,9 @@ const keduRule: DocumentRule = {
   },
   group: draGroup,
   id: 'ZUS_DRA_KEDU_XML',
+  needs: [
+    Need.Period,
+  ],
   party: 'ZUS',
   place: placeInPeriod(Section.Zus),
   when: {
@@ -122,6 +132,9 @@ const pdfRule: DocumentRule = {
   },
   group: draGroup,
   id: 'ZUS_DRA_PDF',
+  needs: [
+    Need.Period,
+  ],
   party: 'ZUS',
   place: placeInPeriod(Section.Zus),
   when: {

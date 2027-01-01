@@ -32,9 +32,11 @@ describe('the real archive', () => {
   const corpus = readJsonFixture<CorpusFile[]>('corpus.json');
   const expected = readCsv(readFixture('plan.csv'));
   const nothingKnown: KnownArchive = {
+    declarations: [],
     groups: new Map(),
     hashes: new Map(),
     invoices: [],
+    paid: new Set(),
     paths: new Set(),
   };
 
@@ -81,9 +83,11 @@ describe('the real archive', () => {
       }),
     );
     const known: KnownArchive = {
+      declarations: [],
       groups: new Map(),
       hashes,
       invoices,
+      paid: new Set(),
       paths: new Set(archived.map((row) => row.new)),
     };
     const documents = corpusDocuments(

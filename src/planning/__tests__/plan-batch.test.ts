@@ -16,9 +16,11 @@ import { EntryStatus } from '../plan-entry.ts';
 
 const rules = buildDocumentRules(SAMPLE_SETTINGS);
 const NOTHING_KNOWN: KnownArchive = {
+  declarations: [],
   groups: new Map(),
   hashes: new Map(),
   invoices: [],
+  paid: new Set(),
   paths: new Set(),
 };
 

@@ -81,12 +81,13 @@ describe('writeMonthlyReport', () => {
       link: 'L',
       month: '2026-02',
       records,
+      unchecked: 0,
       unsorted: 0,
     });
 
     expect(report.subject).toBe('✅ JDG - Monthly / 2026-02');
     expect(report.body).toBe(
-      'Status: ✅\nPeriod: 2026-02\nUnsorted files: 0\nIntegrity problems: -\n\nChecklist: L',
+      'Status: ✅\nPeriod: 2026-02\nUnsorted files: 0\nFiles to check: 0\nIntegrity problems: -\n\nChecklist: L',
     );
   });
 
@@ -98,10 +99,11 @@ describe('writeMonthlyReport', () => {
       link: 'L',
       month: '2026-03',
       records,
+      unchecked: 1,
       unsorted: 2,
     });
 
-    expect(report.subject).toBe('❌ JDG - Monthly / 2026-03 · 3 issues');
+    expect(report.subject).toBe('❌ JDG - Monthly / 2026-03 · 4 issues');
     expect(report.body).toContain('Issues:\n- no data for 2026-03');
     expect(report.body).toContain('Integrity:\n- MISSING: x');
   });
@@ -129,6 +131,7 @@ describe('writeMonthlyReport', () => {
         link: 'L',
         month: '2026-02',
         records: offset,
+        unchecked: 0,
         unsorted: 0,
       }).body,
     ).toContain('Issues:\n- ZUS paid 1000.00 + offset 1.00 vs DRA 1000.00');
@@ -141,6 +144,7 @@ describe('writeMonthlyReport', () => {
         link: 'L',
         month: '2026-02',
         records,
+        unchecked: 0,
         unsorted: 1,
       }).subject,
     ).toBe('❌ JDG - Monthly / 2026-02 · 1 issue');

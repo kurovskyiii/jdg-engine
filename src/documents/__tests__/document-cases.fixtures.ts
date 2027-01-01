@@ -312,7 +312,7 @@ const ZUS_LETTERS: readonly Case[] = [
     'a health overpayment',
     {
       ext: 'pdf',
-      text: 'Warszawa 12 maja 2026 rocznej nadpłaty składki na ubezpieczenie zdrowotne za rok 2025 w wysokości 146,70 zł',
+      text: 'Warszawa, 12 maja 2026 rocznej nadpłaty składki na ubezpieczenie zdrowotne za rok 2025 w wysokości 146,70 zł',
     },
     {
       amount: 146.7,
@@ -416,24 +416,24 @@ const TAX: readonly Case[] = [
     'a PIT payment for a declaration',
     {
       ext: 'pdf',
-      text: 'Autopay Symbol: PIT złożenia zlecenia płatniczego: 2026-02-18 Deklaracja: 26M01 Kwota całkowita: 1 000,00',
+      text: 'Potwierdzenie transakcji Autopay Symbol: PIT Deklaracja: 26M01 Data i godzina złożenia zlecenia płatniczego: 2026-02-18 21:50 Kwota całkowita: 1 000,00',
     },
     {
       amount: 1000,
       folder: 'Periods/2026/01/PIT',
       period: '2026-01',
-      rule: 'PIT_PAYMENT_AUTOPAY',
+      rule: 'PUBLIC_PAYMENT_US',
     },
   ],
   [
     'a PIT payment by its date',
     {
       ext: 'pdf',
-      text: 'Autopay Symbol: PIT złożenia zlecenia płatniczego: 2026-03-18',
+      text: 'Potwierdzenie transakcji Autopay Symbol: PIT Data i godzina złożenia zlecenia płatniczego: 2026-03-18 21:50',
     },
     {
       period: '2026-02',
-      rule: 'PIT_PAYMENT_AUTOPAY',
+      rule: 'PUBLIC_PAYMENT_US',
     },
   ],
   [
@@ -832,10 +832,12 @@ const INVOICES: readonly Case[] = [
     'an invoice whose columns run together, so its seller cannot be told',
     {
       ext: 'pdf',
+      fallbackDate: '2026-12-22',
       text: 'Faktura 2026-12-22 Sprzedawca Nabywca Blue Door Sp. z o.o. Jan Kowalski NIP: 1234567890',
     },
     {
       notes: [
+        'date from file metadata',
         'vendor not recognised',
       ],
       party: 'Unknown',

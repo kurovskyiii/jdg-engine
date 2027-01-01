@@ -1,7 +1,7 @@
 import { FolderPath } from '../settings/archive-layout.ts';
 import type { NameRegistry } from './name-registry.ts';
 import type { WorkEntry } from './plan-entry.ts';
-import { EntryStatus, stemOf } from './plan-entry.ts';
+import { checkIsArchived, EntryStatus, stemOf } from './plan-entry.ts';
 import { unsortEntry } from './unsort-entry.ts';
 
 export interface Sidecar {
@@ -12,7 +12,7 @@ export interface Sidecar {
 const checkIsMate = (sidecar: WorkEntry, candidate: WorkEntry): boolean => {
   if (
     candidate === sidecar ||
-    candidate.status !== EntryStatus.Filed ||
+    !checkIsArchived(candidate.status) ||
     candidate.folderHint !== sidecar.folderHint
   ) {
     return false;

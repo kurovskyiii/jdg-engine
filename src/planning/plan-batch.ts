@@ -3,6 +3,7 @@ import type { SourceDocument } from '../documents/source-document.ts';
 import { alignGroupDates } from './align-group-dates.ts';
 import { attachSecondaries } from './attach-secondaries.ts';
 import { classifyEntries } from './classify-entries.ts';
+import { matchDeclarations } from './match-declarations.ts';
 import { matchPayees } from './match-payees.ts';
 import { nameMainDocuments, nameSecondaries } from './name-entries.ts';
 import { createNameRegistry } from './name-registry.ts';
@@ -74,6 +75,7 @@ export function planBatch({ documents, rules, known }: Plan): PlannedFile[] {
     knownGroups: known.groups,
   });
   matchPayees(found, known.invoices);
+  matchDeclarations(found, known);
   const names = createNameRegistry(known.paths);
   nameMainDocuments(found, {
     folders: foldersOf(known.paths),

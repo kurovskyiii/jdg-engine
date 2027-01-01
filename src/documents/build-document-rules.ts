@@ -3,7 +3,9 @@ import type { DocumentRule } from './document-rule.ts';
 import { bankDetailsRule, bankPaymentRules } from './rules/bank-rules.ts';
 import { ceidgRules } from './rules/ceidg-rules.ts';
 import { contractRules } from './rules/contract-rules.ts';
-import { clientInvoiceRules, expenseInvoiceRule } from './rules/invoice-rules.ts';
+import { clientInvoiceRules, otherInvoiceRule } from './rules/invoice-rules.ts';
+import { ksefRules } from './rules/ksef-rules.ts';
+import { publicPaymentRules } from './rules/public-payment-rule.ts';
 import { taxRules } from './rules/tax-rules.ts';
 import { zusDeclarationRules } from './rules/zus-declaration-rules.ts';
 import { zusHolidayRules } from './rules/zus-holiday-rules.ts';
@@ -19,8 +21,10 @@ export const buildDocumentRules = (settings: Settings): readonly DocumentRule[] 
   ...taxRules,
   ...ceidgRules,
   bankDetailsRule,
-  ...contractRules(settings),
   ...clientInvoiceRules(settings),
+  ...ksefRules(settings),
+  ...contractRules(settings),
   ...bankPaymentRules(settings),
-  expenseInvoiceRule(settings),
+  ...publicPaymentRules,
+  otherInvoiceRule(settings),
 ];

@@ -170,6 +170,37 @@ describe('the engine from an empty Drive', () => {
     }
   });
 
+  it('processInbox redraws the Checklist once a field is corrected in the Index', () => {
+    const notes = (): string => JSON.stringify(fake.sheet('Checklist'));
+    dropIntoInbox(fake, [
+      {
+        ext: 'pdf',
+        fallbackDate: '2026-02-20',
+        id: 'blurred',
+        name: 'blurred.pdf',
+        text: 'Faktura Data wystawienia: 2026-02-19 Sprzedawca: Red Door S.A. Nabywca: Jan KOWALSKI',
+      },
+    ]);
+    fake.run('processInbox');
+
+    expect(notes()).toContain('check 2026-02-19_Red-Door_Invoice.pdf (Index)');
+
+    const index = fake.book()?.getSheetByName('Index');
+    const [header = [], ...rows] = index?.grid ?? [];
+    const row = rows.find((cells) =>
+      String(cells[header.indexOf('fileName')]).includes('_Red-Door_'),
+    );
+    expect(row?.[header.indexOf('status')]).toBe('check');
+    if (row) {
+      row[header.indexOf('status')] = 'filed';
+      row[header.indexOf('amount')] = 20;
+    }
+    fake.run('processInbox');
+
+    expect(notes()).not.toContain('(Index)');
+    expect(notes()).toContain('no payment for the expense Red-Door 20.00');
+  });
+
   it('processInbox gives a crowded type a folder of its own', () => {
     const act = (number: number): SourceDocumentDrop => ({
       ext: 'pdf',

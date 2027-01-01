@@ -1,5 +1,5 @@
 import type { IndexRow } from '../checks/index-row.ts';
-import { EntryStatus } from './plan-entry.ts';
+import { checkIsArchived } from './plan-entry.ts';
 
 // Why: a year has its months to keep the documents apart, while a contract or a company folder only
 // grows, so a type that fills it gets a folder of its own there.
@@ -61,7 +61,7 @@ export interface Move {
 
 // Why: a document is counted once, however many files it has: a scan, an XML, a confirmation.
 export function planTypeMoves(rows: readonly IndexRow[]): Move[] {
-  const filed = rows.filter(({ status }) => status === EntryStatus.Filed);
+  const filed = rows.filter(({ status }) => checkIsArchived(status));
   const crowds = new Map<string, IndexRow[]>();
   for (const row of filed) {
     const to = typeFolderOf(row.folder, row.docType);

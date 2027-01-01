@@ -1,35 +1,14 @@
 import { DatePattern, findDate, isoDate } from '../../calendar/iso-date.ts';
-import { previousMonth } from '../../calendar/month.ts';
 import type { Settings } from '../../settings/settings.ts';
 import { parseMoney } from '../../text/parse-money.ts';
 import type { DocumentRule, Extraction } from '../document-rule.ts';
-import { Section } from '../document-rule.ts';
+import { Need, Section, UNKNOWN_PARTY } from '../document-rule.ts';
 import { findCounterparty } from './find-counterparty.ts';
-import { placeInFolder, placeInPeriod } from './placement.ts';
+import { placeBySection, placeInFolder } from './placement.ts';
+import { findPublicPayee, payeeByName } from './public-payee.ts';
+import { readPublicPayment, readPublicRefund } from './public-payment.ts';
 
-const ZUS_ACCOUNT_HOLDER = /Zak[lł]?ad Ubezpiecze[nń]? Spo[lł]?ecznych/i;
-const TAX_PAYMENT = /PIT|Urz[aą]d Skarbowy|mikrorachun/i;
-const UNKNOWN = 'Unknown';
 const COUNTERPARTY_SHOWN = 60;
-
-const periodPaid = (date: string | undefined): string | undefined =>
-  date === undefined ? undefined : previousMonth(date);
-
-const zusPayment = (date: string | undefined): Extraction => ({
-  party: 'ZUS',
-  period: periodPaid(date),
-  section: Section.Zus,
-});
-
-const taxPayment = (date: string | undefined): Extraction => ({
-  docType: 'PIT-Payment',
-  party: 'US',
-  period: periodPaid(date),
-  section: Section.Pit,
-});
-
-const placeBySection: DocumentRule['place'] = (found) =>
-  placeInPeriod(found.section ?? Section.Expenses)(found);
 
 const field = (text: string, pattern: RegExp): string => pattern.exec(text)?.[1] ?? '';
 
@@ -71,27 +50,33 @@ function ownTransfer({ text, name, settings }: Transfer, paid: Extraction): Extr
   );
   const sender = field(text, /Sender information name and surname: (.{0,120}?) account number/i);
   const reference = field(text, /reference: (.{0,160}?) amount:/i);
-  if (ZUS_ACCOUNT_HOLDER.test(recipient) || /6000 ?0002 ?026/.test(text)) {
-    return {
-      ...paid,
-      ...zusPayment(paid.date),
-    };
-  }
-  if (TAX_PAYMENT.test(reference + recipient)) {
-    return {
-      ...paid,
-      ...taxPayment(paid.date),
-    };
-  }
   const isIncoming = new RegExp(settings.owner.surname, 'i').test(recipient);
+  const office = isIncoming
+    ? payeeByName(sender)
+    : findPublicPayee(text, {
+        payee: recipient,
+        title: reference,
+      });
+  if (office) {
+    return {
+      ...paid,
+      ...(isIncoming
+        ? readPublicRefund(office)
+        : readPublicPayment({
+            date: paid.date,
+            payee: office,
+            text: reference,
+          })),
+    };
+  }
   const party =
     findCounterparty(settings.vendors, isIncoming ? sender : `${recipient} ${reference}`) ??
-    UNKNOWN;
+    UNKNOWN_PARTY;
   const counterparty = isIncoming ? sender : recipient;
   return {
     ...paid,
     notes:
-      party === UNKNOWN
+      party === UNKNOWN_PARTY
         ? [
             `counterparty not recognised: ${counterparty.slice(0, COUNTERPARTY_SHOWN)}`,
           ]
@@ -128,6 +113,10 @@ const transferRule = (settings: Settings): DocumentRule => ({
     );
   },
   id: 'BANK_TRANSFER',
+  needs: [
+    Need.Amount,
+    Need.Date,
+  ],
   place: placeBySection,
   when: {
     all: [
@@ -148,22 +137,28 @@ function statementItem(text: string, settings: Settings): Extraction {
     date,
   };
   const isOutgoing = amount !== undefined && amount < 0;
-  if ((/RACHUNEK ZUS/i.test(text) || ZUS_ACCOUNT_HOLDER.test(text)) && isOutgoing) {
+  const payee = field(text, /To account: [\d ]+ (.{0,120}?) Reference:/i) || text;
+  const title = field(text, /Reference: (.{0,160})/i);
+  const office = isOutgoing
+    ? findPublicPayee(text, {
+        payee,
+        title,
+      })
+    : undefined;
+  if (office) {
     return {
       ...paid,
-      ...zusPayment(date),
-    };
-  }
-  if (TAX_PAYMENT.test(text) && isOutgoing) {
-    return {
-      ...paid,
-      ...taxPayment(date),
+      ...readPublicPayment({
+        date,
+        payee: office,
+        text: title,
+      }),
     };
   }
   const withoutOwner = text.replace(new RegExp(`${settings.owner.surname}.{0,80}`, 'i'), '');
   return {
     ...paid,
-    party: findCounterparty(settings.vendors, withoutOwner) ?? UNKNOWN,
+    party: findCounterparty(settings.vendors, withoutOwner) ?? UNKNOWN_PARTY,
     section: amount !== undefined && amount > 0 ? Section.Income : Section.Expenses,
   };
 }
@@ -175,6 +170,10 @@ const statementItemRule = (settings: Settings): DocumentRule => ({
   ],
   extract: ({ text }) => statementItem(text, settings),
   id: 'BANK_STATEMENT_ITEM',
+  needs: [
+    Need.Amount,
+    Need.Date,
+  ],
   place: placeBySection,
   when: {
     all: [

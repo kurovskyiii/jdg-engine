@@ -2,12 +2,18 @@ import { DatePattern, findDate } from '../../calendar/iso-date.ts';
 import type { Client, Settings } from '../../settings/settings.ts';
 import { parseMoney } from '../../text/parse-money.ts';
 import type { DocumentRule } from '../document-rule.ts';
-import { Section } from '../document-rule.ts';
+import { Need, Section, UNKNOWN_PARTY } from '../document-rule.ts';
 import { findCounterparty } from './find-counterparty.ts';
-import { placeInPeriod } from './placement.ts';
-import { readSeller } from './read-seller.ts';
+import { placeBySection, placeInPeriod } from './placement.ts';
+import {
+  checkIsOwnSale,
+  KSEF_LINK,
+  readInvoiceNumber,
+  readInvoiceTotal,
+  readIssueDate,
+} from './read-invoice.ts';
+import { Role, readParty } from './read-party.ts';
 
-const UNKNOWN = 'Unknown';
 const THIRD = 2;
 
 interface InvoiceHeader {
@@ -34,31 +40,14 @@ const INVOICE_LAYOUTS: readonly InvoiceLayout[] = [
   },
 ];
 
-const INVOICE_NUMBERS: readonly RegExp[] = [
-  // Why: every seller numbers its own way, but a KSeF printout always puts the number between "Nr"
-  // and "Nr KSeF", so it is taken by its place, whatever it looks like.
-  /Nr:? (?=[^:]*\d)((?:(?!Nr )[^:]){1,40}?) Nr KSeF/i,
-  /(?:Faktura(?: VAT)?|Nr) (?:nr )?([A-Z]{0,4}[0-9]+\/[0-9]+\/20\d\d|[A-Z]{1,4}\/[0-9/]+)/i,
-  // Why: a shop numbers its invoices its own way, "FS-1234/26/AB1/12", but labels them "Faktura Nr".
-  /Faktura(?: VAT)? nr:? ((?=\S*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)+)(?= |$)/i,
-];
-
-const readNumber = (text: string): string | undefined =>
-  INVOICE_NUMBERS.map((pattern) => pattern.exec(text)?.[1]).find((number) => number !== undefined);
-
 function readInvoiceHeader(text: string): InvoiceHeader {
   const layout = INVOICE_LAYOUTS.find(({ match }) => match.test(text));
   if (layout) {
     return layout.read(text);
   }
   return {
-    date: findDate(text, [
-      /Data wystawienia:? (?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)/i,
-      /(?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d) Data wystawienia/i,
-      /Data wystawienia (?<d>\d\d)\.(?<m>\d\d)\.(?<y>20\d\d)/i,
-      DatePattern.yearMonthDay,
-    ]),
-    number: readNumber(text),
+    date: readIssueDate(text),
+    number: readInvoiceNumber(text),
   };
 }
 
@@ -76,12 +65,17 @@ const clientInvoiceRule = (client: Client): DocumentRule => ({
       amount: parseMoney(total?.[1]),
       currency: total?.[2] ?? 'PLN',
       date: findDate(text, [
+        KSEF_LINK,
         DatePattern.yearMonthDay,
       ]),
       number: /Nr\/No\.? ([0-9]+\/[0-9]+\/20\d\d)/.exec(text)?.[1],
     };
   },
   id: 'CLIENT_INVOICE',
+  needs: [
+    Need.Amount,
+    Need.Date,
+  ],
   party: client.name,
   place: placeInPeriod(Section.Income),
   when: {
@@ -99,32 +93,37 @@ export const clientInvoiceRules = ({ client }: Settings): DocumentRule[] =>
       ]
     : [];
 
-export const expenseInvoiceRule = ({ owner, vendors }: Settings): DocumentRule => ({
-  docType: 'Invoice',
+export const otherInvoiceRule = ({ owner, vendors }: Settings): DocumentRule => ({
   extensions: [
     'pdf',
   ],
   extract: ({ text }) => {
-    const party = findCounterparty(vendors, text) ?? readSeller(text, owner) ?? UNKNOWN;
-    const { date, number } = readInvoiceHeader(text);
+    const isSale = checkIsOwnSale(text, owner);
+    const party =
+      findCounterparty(vendors, text) ??
+      readParty(text, isSale ? Role.Buyer : Role.Seller, owner) ??
+      UNKNOWN_PARTY;
     return {
-      amount: parseMoney(
-        /(?:Razem do zap[lł]aty|DO ZAP[LŁ]ATY|Do zap[lł]aty):? ([\d .]+,\d\d)/i.exec(text)?.[1],
-      ),
-      date,
+      ...readInvoiceTotal(text),
+      ...readInvoiceHeader(text),
       docType: /pro ?forma|Dokument dla zam[oó]wienia/i.test(text) ? 'Proforma' : 'Invoice',
       notes:
-        party === UNKNOWN
+        party === UNKNOWN_PARTY
           ? [
               'vendor not recognised',
             ]
           : [],
-      number,
       party,
+      section: isSale ? Section.Income : Section.Expenses,
     };
   },
   id: 'EXPENSE_INVOICE',
-  place: placeInPeriod(Section.Expenses),
+  needs: [
+    Need.Amount,
+    Need.Date,
+    Need.Party,
+  ],
+  place: placeBySection,
   when: {
     all: [
       new RegExp(

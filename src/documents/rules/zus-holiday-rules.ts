@@ -1,8 +1,9 @@
 import { DatePattern, findDate } from '../../calendar/iso-date.ts';
 import { yearMonth } from '../../calendar/month-names.ts';
 import type { DocumentRule } from '../document-rule.ts';
-import { Section } from '../document-rule.ts';
+import { Need, Section } from '../document-rule.ts';
 import { dateGroup } from './group-key.ts';
+import { findLetterDate } from './letter-date.ts';
 import { placeInPeriod } from './placement.ts';
 
 function holidayMonth(text: string): string | undefined {
@@ -11,9 +12,7 @@ function holidayMonth(text: string): string | undefined {
 }
 
 const decisionOrInstructions = ({ text }: { readonly text: string }) => ({
-  date: findDate(text, [
-    DatePattern.dayMonthWordYear,
-  ]),
+  date: findLetterDate(text),
   period: holidayMonth(text),
 });
 
@@ -56,6 +55,9 @@ export const zusHolidayRules: readonly DocumentRule[] = [
     },
     group: dateGroup('RWS'),
     id: 'ZUS_RWS_REQUEST',
+    needs: [
+      Need.Period,
+    ],
     party: 'ZUS',
     place: placeInPeriod(Section.Zus),
     when: {
@@ -73,6 +75,9 @@ export const zusHolidayRules: readonly DocumentRule[] = [
     extract: decisionOrInstructions,
     group: dateGroup('ZUSIN'),
     id: 'ZUS_RWS_DECISION',
+    needs: [
+      Need.Period,
+    ],
     party: 'ZUS',
     place: placeInPeriod(Section.Zus),
     when: {
@@ -88,11 +93,14 @@ export const zusHolidayRules: readonly DocumentRule[] = [
     ],
     extract: decisionOrInstructions,
     id: 'ZUS_RWS_INSTRUCTIONS',
+    needs: [
+      Need.Period,
+    ],
     party: 'ZUS',
     place: placeInPeriod(Section.Zus),
     when: {
       all: [
-        /zwolnili[sś]my Pana z obowi[aą]zku op[lł]acenia sk[lł]adek/i,
+        /zwolnili[sś]my Pa(?:na|ni[aą]|[nń]stwa) z obowi[aą]zku op[lł]acenia sk[lł]adek/i,
       ],
     },
   },

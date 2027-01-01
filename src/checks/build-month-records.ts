@@ -2,9 +2,11 @@ import { monthOf, previousMonth } from '../calendar/month.ts';
 import type { Settings } from '../settings/settings.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import { readDeclarationFigures } from './declaration-figures.ts';
+import { findUnchecked } from './find-unchecked.ts';
 import { checkHealthBase } from './health-base.ts';
 import type { Adjustment, IndexRow } from './index-row.ts';
 import { checkIsConfirmationOrCopy, checkIsCorrection } from './index-row.ts';
+import { joinInvoiceCopies } from './invoice-copies.ts';
 import { judgeMonth } from './judge-month.ts';
 import { matchExpenses } from './match-expenses.ts';
 import type { DocumentLinks, MonthRecord } from './month-record.ts';
@@ -67,12 +69,13 @@ const adjusted = (
 // Why: a month holds the client's invoice and its payment, and the declarations filed in it for the
 // month before.
 export function buildMonthRecords({
-  rows,
+  rows: allRows,
   adjustments,
   months,
   settings,
   today,
 }: MonthRecordsInput): MonthRecord[] {
+  const rows = joinInvoiceCopies(allRows);
   const figures = readDeclarationFigures(rows);
   const client = settings.client?.name;
   const expensesOf = matchExpenses(rows);
@@ -133,6 +136,7 @@ export function buildMonthRecords({
         pit5: totalOf(pit5s),
         pitPaid: totalOf(pitPayments),
         received,
+        unchecked: findUnchecked(allRows, month),
         zusPaid: totalOf(zusPayments),
       },
       {

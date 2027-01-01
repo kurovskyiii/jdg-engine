@@ -3,6 +3,7 @@ import { buildMonthRecords } from '../checks/build-month-records.ts';
 import type { YearRecord } from '../checks/build-year-records.ts';
 import { buildYearRecords } from '../checks/build-year-records.ts';
 import { findIntegrityProblems, selectTracked } from '../checks/find-integrity-problems.ts';
+import { selectUnchecked } from '../checks/find-unchecked.ts';
 import type { IndexRow } from '../checks/index-row.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
 import { writeAnnualReport } from '../checks/write-annual-report.ts';
@@ -11,6 +12,7 @@ import { Section } from '../documents/document-rule.ts';
 import type { MonthRow } from '../integrations/checklist-sheet.ts';
 import { writeChecklistSheet } from '../integrations/checklist-sheet.ts';
 import { checkedAt, today } from '../integrations/clock.ts';
+import { checkIsDrawn, rememberDrawn } from '../integrations/drawn-state.ts';
 import { folderUrl, listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatAdjustments, formatIndex } from '../integrations/format-index.ts';
 import { readAdjustments, readIndexRows } from '../integrations/index-sheet.ts';
@@ -18,14 +20,14 @@ import { markTrashed, withFigures } from '../integrations/maintain-archive.ts';
 import { readFileStates } from '../integrations/read-file-states.ts';
 import { sendReport, sheetLink } from '../integrations/send-report.ts';
 import { writeSummarySheet } from '../integrations/summary-sheet.ts';
-import { EntryStatus } from '../planning/plan-entry.ts';
+import { checkIsArchived } from '../planning/plan-entry.ts';
 import { FolderPath, SheetName } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
 const filedOf = (rows: readonly IndexRow[]): IndexRow[] =>
-  rows.filter(({ status }) => status === EntryStatus.Filed);
+  rows.filter(({ status }) => checkIsArchived(status));
 
 interface RecordsInput {
   readonly book: Book;
@@ -96,10 +98,12 @@ function drawSheets(
     checkedAt: checkedAt(settings),
     integrity,
     records: withExpensesFolder(settings, records),
+    unchecked: selectUnchecked(filed).length,
     unsorted: unsortedCount(settings),
     years: yearRecordsOf(settings, filed, records),
   });
   writeSummarySheet(book, records);
+  rememberDrawn(book, settings);
   return records;
 }
 
@@ -110,6 +114,15 @@ export function refreshChecklist(book: Book, settings: Settings): void {
     filed: filedOf(withFigures(book, readIndexRows(book, settings))),
     integrity: undefined,
   });
+}
+
+// Why: a person corrects a field right in the Index, and the Checklist has to follow without waiting
+// for the next document.
+export function redrawIfStale(settings: Settings): void {
+  const book = openIndexBook(settings);
+  if (!checkIsDrawn(book, settings)) {
+    refreshChecklist(book, settings);
+  }
 }
 
 // Why: on the 21st every month up to the last one is checked, and every archived file for integrity.
@@ -134,6 +147,7 @@ export function runMonthlyCheck(settings: Settings): void {
         link: sheetLink(book, SheetName.Checklist),
         month: previousMonth(today(settings)),
         records,
+        unchecked: selectUnchecked(rows).length,
         unsorted: unsortedCount(settings),
       }),
     );

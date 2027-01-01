@@ -3,20 +3,23 @@
 Google Apps Script that keeps the primary documents of a Polish sole proprietorship (JDG) in order on Google Drive
 and checks them every month and every year.
 
-- **Files.** Drop a PDF, XML or zip into `JDG/_Inbox`. It is read (Drive OCR for PDFs), recognised, renamed
+- **Files.** Drop a PDF, XML, zip or a picture of a payment into `JDG/_Inbox`. It is read (Drive OCR for PDFs), recognised, renamed
   `<date>_<party>_<type>[_<number>][_for-<period>][_<variant>]` and moved to the folder of the period it settles:
   `Periods/<year>/<month>/<Income|Expenses|ZUS|PIT>`, `Periods/<year>/Annual`, `Company/…` or `Contracts/<party>`.
   Confirmations (UPP, UPO), XML twins and copies take the name of their declaration. Unrecognised files wait in `_Unsorted`.
   Any file moved back to `_Inbox`, from there or from its folder, is read and filed again.
 - **Type folders.** Once a folder of `Contracts` or `Company` holds more than 5 documents of one type, they move to a
   folder named after it, such as `Contracts/<party>/Acts`, and later ones go straight there.
+- **To check.** A field is either read or doubted, never guessed in silence: a document whose date, amount, period or
+  party was not read is filed with the status `check`, its `notes` say what is missing, and its month turns yellow.
+  Correct the cell in the `Index` and set the status to `filed`; the Checklist follows within 15 minutes.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
 - **Monthly check** (21st). Client invoice, signed act and payment, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
   income, and the integrity of every archived file.
   Result in the `Checklist` and `Summary` sheets and by e-mail.
-- **Checklist.** The `Checklist` sheet is redrawn after every inbox run that filed something, the month under way
-  included: a value opens its file, ⏳ marks a document not due yet (the 20th; the act by the 20th of the next month). A missing act is shown but
+- **Checklist.** The `Checklist` sheet is redrawn after every inbox run that filed something, after an edit of
+  the `Index` or the `Adjustments` and once a day, the month under way included: a value opens its file, ⏳ marks a document not due yet (the 20th; the act by the 20th of the next month). A missing act is shown but
   never fails a month, the e-mail or the year.
 - **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and, if set,
   the client's tax certificate, each after its deadline. Result in the year rows of the
@@ -24,9 +27,20 @@ and checks them every month and every year.
 
 Known differences (a bank fee, a ZUS offset) go into the `Adjustments` sheet: `period`, `party`, `type`, `amount`, `comment`.
 
-Recognised documents: ZUS DRA (PDF, KEDU XML, UPP), contribution holiday (RWS), ZUA/ZWUA/ZZA, ZUS letters and the annual
-health settlement, PIT-5 calculations and payments, PIT-36, KPiR printouts, CFR-1, CEIDG applications, UPOs and extracts,
-bank transfer confirmations, client invoices and contract documents, vendor invoices, contracts, terms and privacy policies.
+Recognised documents:
+
+- **State forms**, the same for every JDG: ZUS DRA (PDF, KEDU XML, UPP), ZUA, ZZA, ZWUA and the other ZUS forms,
+  contribution holiday (RWS), ZUS letters, the annual health settlement, PIT-36 with its UPO, PIT-11, CFR-1,
+  certificates of no arrears, CEIDG applications, UPOs and extracts.
+- **KSeF invoices**, bought and sold: the XML, the printout of KSeF itself and the PDF of any program that shows the
+  KSeF number or the link of its QR code. The NIP inside them tells a sale from a purchase.
+- **ZUS and tax payments** from any bank or payment service, by the account they go to: the ZUS contribution account and
+  the mikrorachunek podatkowy are built the same way for everyone. The period is the one the tax transfer names, or the
+  declaration of the same amount that is still unpaid, or the month before.
+- **Printouts** of PIT-5 calculations and KPiR.
+- **Other documents**: bank confirmations, client contract documents, invoices outside KSeF, vendor contracts, terms and
+  privacy policies.
+
 Rules live in [`src/documents/rules`](src/documents/rules), in the order of [`build-document-rules.ts`](src/documents/build-document-rules.ts).
 
 ## Settings

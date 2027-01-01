@@ -53,6 +53,10 @@ const STATUS_COLORS: ReadonlyMap<string, Color> = new Map([
     Color.Ok,
   ],
   [
+    EntryStatus.Check,
+    Color.Warn,
+  ],
+  [
     EntryStatus.Unsorted,
     Color.Bad,
   ],

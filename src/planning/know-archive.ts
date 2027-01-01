@@ -1,7 +1,8 @@
 import type { IndexRow } from '../checks/index-row.ts';
 import { checkIsConfirmationOrCopy } from '../checks/index-row.ts';
-import type { KnownArchive, KnownGroup, KnownInvoice } from './plan-entry.ts';
-import { EntryStatus, stemOf } from './plan-entry.ts';
+import { declarationOf, paymentKeyOf } from './match-declarations.ts';
+import type { KnownArchive, KnownDeclaration, KnownGroup, KnownInvoice } from './plan-entry.ts';
+import { checkIsArchived, EntryStatus, stemOf } from './plan-entry.ts';
 
 const INVOICE = /Invoice|Proforma/;
 
@@ -10,7 +11,9 @@ const INVOICE = /Invoice|Proforma/;
 export function knowArchive(rows: readonly IndexRow[]): KnownArchive {
   const groups = new Map<string, KnownGroup>();
   const hashes = new Map<string, string>();
+  const declarations: KnownDeclaration[] = [];
   const invoices: KnownInvoice[] = [];
+  const paid = new Set<string>();
   const paths = new Set<string>();
   // Why: a file the owner deleted is gone, so its name is free and its bytes may be filed again.
   for (const row of rows.filter(({ status }) => status !== EntryStatus.Deleted)) {
@@ -21,7 +24,7 @@ export function knowArchive(rows: readonly IndexRow[]): KnownArchive {
     }
     if (
       row.group &&
-      row.status === EntryStatus.Filed &&
+      checkIsArchived(row.status) &&
       !checkIsConfirmationOrCopy(row) &&
       !groups.has(row.group)
     ) {
@@ -30,6 +33,14 @@ export function knowArchive(rows: readonly IndexRow[]): KnownArchive {
         date: row.date,
         folder: row.folder,
       });
+    }
+    const declaration = declarationOf(row);
+    if (declaration) {
+      declarations.push(declaration);
+    }
+    const payment = paymentKeyOf(row);
+    if (payment !== undefined) {
+      paid.add(payment);
     }
     if (INVOICE.test(row.docType) && row.amount !== undefined) {
       invoices.push({
@@ -40,9 +51,11 @@ export function knowArchive(rows: readonly IndexRow[]): KnownArchive {
     }
   }
   return {
+    declarations,
     groups,
     hashes,
     invoices,
+    paid,
     paths,
   };
 }

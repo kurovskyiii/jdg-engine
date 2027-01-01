@@ -32,13 +32,28 @@ function monthOfGroups(groups: Readonly<Record<string, string | undefined>>): nu
   return groups.mn === undefined ? Number.NaN : (monthNumber(groups.mn) ?? Number.NaN);
 }
 
-export function findDate(text: string, patterns: readonly RegExp[]): string | undefined {
-  for (const pattern of patterns) {
-    const groups = pattern.exec(text)?.groups;
-    const date = groups && isoDate(Number(groups.y), monthOfGroups(groups), Number(groups.d ?? 1));
-    if (date) {
-      return date;
-    }
-  }
-  return undefined;
-}
+const DATE_FORMATS: readonly string[] = [
+  String.raw`(?<y>20\d\d)[-.](?<m>\d\d)[-.](?<d>\d\d)`,
+  String.raw`(?<d>\d{1,2})[.\-/](?<m>\d{1,2})[.\-/](?<y>20\d\d)`,
+  String.raw`(?<d>\d{1,2}) (?<mn>\p{L}+) (?<y>20\d\d)`,
+];
+
+// Why: an office or a program writes the date after a label its own way ("2027-01-05", "5.01.2027",
+// "5 stycznia 2027"), so the label tells which date it is and any of the forms may follow it.
+export const datesAfter = (label: string, flags = 'iu'): RegExp[] =>
+  DATE_FORMATS.map((format) => new RegExp(label + format, flags));
+
+const allMatches = (text: string, { source, flags }: RegExp): RegExpMatchArray[] => [
+  ...text.matchAll(new RegExp(source, flags.includes('g') ? flags : `${flags}g`)),
+];
+
+export const findDates = (text: string, patterns: readonly RegExp[]): string[] =>
+  patterns.flatMap((pattern) =>
+    allMatches(text, pattern).flatMap(
+      ({ groups = {} }) =>
+        isoDate(Number(groups.y), monthOfGroups(groups), Number(groups.d ?? 1)) ?? [],
+    ),
+  );
+
+export const findDate = (text: string, patterns: readonly RegExp[]): string | undefined =>
+  findDates(text, patterns)[0];
