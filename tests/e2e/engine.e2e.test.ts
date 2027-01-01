@@ -8,6 +8,8 @@ import { SAMPLE_ENVIRONMENT } from '../../src/settings/__tests__/settings.fixtur
 import { AppsScriptFake } from '../support/apps-script-fake.ts';
 import { dropIntoInbox } from '../support/scenarios.ts';
 
+type SourceDocumentDrop = Parameters<typeof dropIntoInbox>[1][number];
+
 describe('the engine from an empty Drive', () => {
   const fake = new AppsScriptFake({
     now: '2026-02-21T09:00:00+01:00',
@@ -166,6 +168,54 @@ describe('the engine from an empty Drive', () => {
     ]) {
       expect(years.indexOf(label)).toBe(header.indexOf(label));
     }
+  });
+
+  it('processInbox gives a crowded type a folder of its own', () => {
+    const act = (number: number): SourceDocumentDrop => ({
+      ext: 'pdf',
+      fallbackDate: '2026-02-20',
+      id: `act${number}`,
+      name: `act${number}.pdf`,
+      text: `LICENSE RIGHTS NO. ${number} 7/2025 Acme Ltd Warsaw January ${number}, 2026`,
+    });
+    dropIntoInbox(
+      fake,
+      [
+        1,
+        2,
+        3,
+        4,
+        5,
+      ].map(act),
+    );
+    fake.run('processInbox');
+
+    expect(fake.placedFiles()).toContain('JDG/Contracts/Acme/2026-01-05_Acme_Act-05.pdf');
+
+    dropIntoInbox(fake, [
+      act(6),
+    ]);
+    fake.run('processInbox');
+
+    const acts = fake.placedFiles().filter((path) => path.includes('_Act-0'));
+    expect(acts).toHaveLength(6);
+    expect(acts.every((path) => path.startsWith('JDG/Contracts/Acme/Acts/'))).toBe(true);
+    const [header = [], ...rows] = fake.sheet('Index') ?? [];
+    const folders = rows
+      .filter((row) => String(row[header.indexOf('docType')]).startsWith('Act-'))
+      .map((row) => row[header.indexOf('folder')]);
+    expect(new Set(folders)).toEqual(
+      new Set([
+        'Contracts/Acme/Acts',
+      ]),
+    );
+
+    dropIntoInbox(fake, [
+      act(7),
+    ]);
+    fake.run('processInbox');
+
+    expect(fake.placedFiles()).toContain('JDG/Contracts/Acme/Acts/2026-01-07_Acme_Act-07.pdf');
   });
 
   it('forgetTrashed marks a file moved to the trash as deleted', () => {

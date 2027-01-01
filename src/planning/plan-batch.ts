@@ -9,6 +9,7 @@ import { createNameRegistry } from './name-registry.ts';
 import { placeSidecar } from './place-sidecar.ts';
 import type { FoundEntry, KnownArchive, PlannedFile, WorkEntry } from './plan-entry.ts';
 import { checkIsFound, pathOf, SpecialRule } from './plan-entry.ts';
+import { foldersOf } from './type-folders.ts';
 import { unsortEntry } from './unsort-entry.ts';
 
 function groupsOf(entries: readonly FoundEntry[]): Map<string, FoundEntry[]> {
@@ -74,7 +75,10 @@ export function planBatch({ documents, rules, known }: Plan): PlannedFile[] {
   });
   matchPayees(found, known.invoices);
   const names = createNameRegistry(known.paths);
-  nameMainDocuments(found, names);
+  nameMainDocuments(found, {
+    folders: foldersOf(known.paths),
+    names,
+  });
   nameSecondaries(
     found.filter(({ main, mainKnown }) => main || mainKnown),
     names,

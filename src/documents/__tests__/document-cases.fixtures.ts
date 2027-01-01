@@ -808,6 +808,17 @@ const INVOICES: readonly Case[] = [
     },
   ],
   [
+    'a KSeF printout with a space in the number',
+    {
+      ext: 'pdf',
+      text: 'Nr FV 77/ABC/2026 Nr KSeF: 1111111111-20261229-BBBB-C8 e-Faktura 2026-12-29 Data wystawienia Sprzedawca: Blue Door S.A. Adres: Długa 1 Nabywca: Jan Kowalski NIP: 1234567890',
+    },
+    {
+      number: 'FV 77/ABC/2026',
+      party: 'Blue-Door',
+    },
+  ],
+  [
     'an invoice whose seller has no label before the address',
     {
       ext: 'pdf',

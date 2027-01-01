@@ -35,11 +35,12 @@ const INVOICE_LAYOUTS: readonly InvoiceLayout[] = [
 ];
 
 const INVOICE_NUMBERS: readonly RegExp[] = [
+  // Why: every seller numbers its own way, but a KSeF printout always puts the number between "Nr"
+  // and "Nr KSeF", so it is taken by its place, whatever it looks like.
+  /Nr:? (?=[^:]*\d)((?:(?!Nr )[^:]){1,40}?) Nr KSeF/i,
   /(?:Faktura(?: VAT)?|Nr) (?:nr )?([A-Z]{0,4}[0-9]+\/[0-9]+\/20\d\d|[A-Z]{1,4}\/[0-9/]+)/i,
   // Why: a shop numbers its invoices its own way, "FS-1234/26/AB1/12", but labels them "Faktura Nr".
   /Faktura(?: VAT)? nr:? ((?=\S*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)+)(?= |$)/i,
-  // Why: Drive reads the heading of a KSeF printout after its number, so the KSeF number marks it.
-  /Nr:? ((?=\S*\d)[A-Z0-9]+(?:[-/][A-Z0-9]+)+) Nr KSeF/i,
 ];
 
 const readNumber = (text: string): string | undefined =>

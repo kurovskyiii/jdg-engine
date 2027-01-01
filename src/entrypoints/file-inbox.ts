@@ -8,7 +8,7 @@ import {
   logAction,
   readIndexRows,
 } from '../integrations/index-sheet.ts';
-import { renameArchived } from '../integrations/maintain-archive.ts';
+import { gatherCrowdedTypes, renameArchived } from '../integrations/maintain-archive.ts';
 import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
 import { knowArchive } from '../planning/know-archive.ts';
 import { planBatch } from '../planning/plan-batch.ts';
@@ -117,6 +117,7 @@ export function fileInbox(settings: Settings): void {
       });
     }
   }
+  gatherCrowdedTypes(book, settings);
   formatIndex(book);
   refreshChecklist(book, settings);
 }

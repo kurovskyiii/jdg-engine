@@ -4,9 +4,18 @@ import { fileEntry } from './file-entry.ts';
 import type { NameRegistry } from './name-registry.ts';
 import type { FoundEntry, WorkEntry } from './plan-entry.ts';
 import { EntryStatus, stemOf } from './plan-entry.ts';
+import { typeFolderOf } from './type-folders.ts';
 import { unsortEntry } from './unsort-entry.ts';
 
-export function nameMainDocuments(entries: readonly FoundEntry[], names: NameRegistry): void {
+export interface Naming {
+  readonly folders: ReadonlySet<string>;
+  readonly names: NameRegistry;
+}
+
+export function nameMainDocuments(
+  entries: readonly FoundEntry[],
+  { folders, names }: Naming,
+): void {
   const mains = entries
     .filter(({ main, mainKnown }) => !main && !mainKnown)
     .sort((one, other) => (one.id < other.id ? -1 : 1));
@@ -14,7 +23,8 @@ export function nameMainDocuments(entries: readonly FoundEntry[], names: NameReg
     const { date } = entry.found;
     if (date) {
       const { folder, fileName } = nameDocumentFile(entry.found, date, entry.ext);
-      entry.folder = folder;
+      const typeFolder = typeFolderOf(folder, entry.found.docType ?? '');
+      entry.folder = typeFolder && folders.has(typeFolder) ? typeFolder : folder;
       entry.fileName = fileName;
       fileEntry(entry, entry.found);
       names.claim(entry);

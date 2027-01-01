@@ -477,4 +477,19 @@ describe('checkIsSameGroupName', () => {
     expect(checkIsSameGroupName('base_UPP.zip', 'base')).toBe(true);
     expect(checkIsSameGroupName('base_1.pdf', 'base')).toBe(false);
   });
+
+  it('files a type that has a folder of its own straight there', () => {
+    const [file] = plan(
+      inboxDocuments([
+        'clientAddendum',
+      ]),
+      {
+        paths: new Set([
+          'Contracts/Acme/Addenda/2026-01-03_Acme_Addendum-02.pdf',
+        ]),
+      },
+    );
+
+    expect(file?.path).toBe('Contracts/Acme/Addenda/2026-02-03_Acme_Addendum-01.pdf');
+  });
 });

@@ -7,12 +7,14 @@ import { parsePit5Figures } from '../documents/parse-pit5-figures.ts';
 import { checkIsSameGroupName } from '../planning/check-is-same-group-name.ts';
 import type { Rename } from '../planning/plan-entry.ts';
 import { EntryStatus } from '../planning/plan-entry.ts';
+import { planTypeMoves } from '../planning/type-folders.ts';
 import type { Settings } from '../settings/settings.ts';
 import { listFiles, openFolder } from './drive-archive.ts';
 import {
   cellOf,
   logAction,
   readIndexCells,
+  readIndexRows,
   renameIndexRows,
   textOf,
   writeColumn,
@@ -50,6 +52,34 @@ export function renameArchived(book: Book, settings: Settings, { folder, from, t
     from,
     to,
   });
+}
+
+// Why: each file is moved before the Index learns of it, so a run cut short is made good by the next
+// one, which finds the same files still listed in the old folder.
+export function gatherCrowdedTypes(book: Book, settings: Settings): void {
+  const folders = new Map<string, string>();
+  for (const { fileId, fileName, from, to } of planTypeMoves(readIndexRows(book, settings))) {
+    DriveApp.getFileById(fileId).moveTo(
+      openFolder(settings, {
+        path: to,
+        shouldCreate: true,
+      }),
+    );
+    folders.set(fileId, to);
+    logAction(book, {
+      action: 'moved',
+      from: `${from}/${fileName}`,
+      notes: 'its type got a folder of its own',
+      to: `${to}/${fileName}`,
+    });
+  }
+  if (folders.size > 0) {
+    writeColumn(
+      book,
+      'folder',
+      (row) => folders.get(textOf(cellOf(row, 'fileId'))) ?? cellOf(row, 'folder'),
+    );
+  }
 }
 
 const checkNeedsFigures = (row: IndexRow): boolean =>

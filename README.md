@@ -8,6 +8,8 @@ and checks them every month and every year.
   `Periods/<year>/<month>/<Income|Expenses|ZUS|PIT>`, `Periods/<year>/Annual`, `Company/…` or `Contracts/<party>`.
   Confirmations (UPP, UPO), XML twins and copies take the name of their declaration. Unrecognised files wait in `_Unsorted`.
   Any file moved back to `_Inbox`, from there or from its folder, is read and filed again.
+- **Type folders.** Once a folder of `Contracts` or `Company` holds more than 5 documents of one type, they move to a
+  folder named after it, such as `Contracts/<party>/Acts`, and later ones go straight there.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
 - **Monthly check** (21st). Client invoice, signed act and payment, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
