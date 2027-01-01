@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
-import { rowOf } from '../../checks/__tests__/index-row.fixtures.ts';
-import type { IndexRow } from '../../checks/index-row.ts';
+import { rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
+import type { IndexRow } from '../../archive/index-row.ts';
 import { planTypeMoves, typeFolderOf } from '../type-folders.ts';
 
 const acts = (count: number, fields: Partial<IndexRow> = {}): IndexRow[] =>

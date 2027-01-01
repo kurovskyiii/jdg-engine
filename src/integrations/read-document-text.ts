@@ -66,11 +66,6 @@ export function recogniseText(blob: Blob, tag: string): string {
   }
 }
 
-export const readZipEntry = (blob: Blob, name: RegExp): string | undefined =>
-  Utilities.unzip(blob)
-    .find((entry) => name.test(entry.getName() ?? ''))
-    ?.getDataAsString(UTF8);
-
 // Why: a file Drive cannot read is filed as unsorted, so its failure ends as an empty text.
 export function readDocumentText(file: GoogleAppsScript.Drive.File): string {
   const ext = extensionOf(file.getName());

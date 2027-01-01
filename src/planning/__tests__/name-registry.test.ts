@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 
+import { EntryStatus } from '../../archive/entry-status.ts';
 import { createNameRegistry } from '../name-registry.ts';
 import { newEntry } from '../new-entry.ts';
 import type { WorkEntry } from '../plan-entry.ts';
-import { EntryStatus } from '../plan-entry.ts';
 
 const entryOf = (id: string): WorkEntry => ({
   ...newEntry({

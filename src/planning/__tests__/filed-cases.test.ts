@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 
-import { buildDocumentRules } from '../../documents/build-document-rules.ts';
+import { EntryStatus } from '../../archive/entry-status.ts';
+import { buildCatalog } from '../../catalog/build-catalog.ts';
 import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import { planBatch } from '../plan-batch.ts';
-import { EntryStatus } from '../plan-entry.ts';
 import { FILED_CASES } from './filed-cases.fixtures.ts';
 
-const rules = buildDocumentRules(SAMPLE_SETTINGS);
+const catalog = buildCatalog(SAMPLE_SETTINGS);
 const CHECK = 'check: ';
 
 describe('a document that arrives in another form', () => {
   it.each(FILED_CASES)('files $title', (sample) => {
     const [file] = planBatch({
+      catalog,
       documents: [
         {
           ext: sample.ext,
@@ -31,7 +32,6 @@ describe('a document that arrives in another form', () => {
         paid: new Set(),
         paths: new Set(),
       },
-      rules,
     });
     const doubts = (file?.notes ?? [])
       .filter((note) => note.startsWith(CHECK))

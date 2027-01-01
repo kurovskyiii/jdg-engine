@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
-import { rowOf } from '../../checks/__tests__/index-row.fixtures.ts';
-import { buildDocumentRules } from '../../documents/build-document-rules.ts';
+import { rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
+import { buildCatalog } from '../../catalog/build-catalog.ts';
 import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import { knowArchive } from '../know-archive.ts';
 import { planBatch } from '../plan-batch.ts';
 
-const rules = buildDocumentRules(SAMPLE_SETTINGS);
+const catalog = buildCatalog(SAMPLE_SETTINGS);
 
 const draOf = (period: string, amount: number) =>
   rowOf({
@@ -22,6 +22,7 @@ const paidFor = (period: string) =>
     amount: -1,
     docType: 'Payment',
     fileName: `paid-${period}.pdf`,
+    folder: `Periods/${period.replace('-', '/')}/ZUS`,
     party: 'ZUS',
     period,
   });
@@ -38,6 +39,7 @@ const periodsOf = (
   text: (amount: string, date: string) => string = zusTransfer,
 ) =>
   planBatch({
+    catalog,
     documents: transfers.map(([amount, date], index) => ({
       ext: 'pdf',
       fallbackDate: undefined,
@@ -47,8 +49,7 @@ const periodsOf = (
       sha256: String(index),
       text: text(amount, date),
     })),
-    known: knowArchive(rows),
-    rules,
+    known: knowArchive(rows, catalog),
   }).map(({ period }) => period);
 
 describe('the period a payment settles', () => {

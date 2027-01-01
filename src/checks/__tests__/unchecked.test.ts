@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'bun:test';
 
+import { FEBRUARY, rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
+import type { IndexRow } from '../../archive/index-row.ts';
+import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
 import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import { buildMonthRecords } from '../build-month-records.ts';
-import type { IndexRow } from '../index-row.ts';
 import { joinInvoiceCopies } from '../invoice-copies.ts';
 import { matchExpenses } from '../match-expenses.ts';
 import type { MonthRecord } from '../month-record.ts';
 import { Status } from '../status.ts';
-import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
 
 const february = (rows: readonly IndexRow[]): MonthRecord | undefined =>
   buildMonthRecords({
+    catalog: SAMPLE_CATALOG,
     adjustments: [],
     months: [
       '2026-02',
@@ -124,14 +126,17 @@ describe('joinInvoiceCopies', () => {
 
 describe('a payment whose payee is hidden', () => {
   it('pays the invoice of the same amount', () => {
-    const expenses = matchExpenses([
-      invoice({}),
-      invoice({
-        amount: -100,
-        docType: 'Payment',
-        party: 'Unknown',
-      }),
-    ])('2026-02');
+    const expenses = matchExpenses(
+      [
+        invoice({}),
+        invoice({
+          amount: -100,
+          docType: 'Payment',
+          party: 'Unknown',
+        }),
+      ],
+      SAMPLE_CATALOG,
+    )('2026-02');
 
     expect(expenses).toEqual({
       issues: [],

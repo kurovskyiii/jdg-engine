@@ -1,8 +1,10 @@
-import type { IndexRow } from './index-row.ts';
+import type { IndexRow } from '../archive/index-row.ts';
+import { DocType } from '../documents/doc-type.ts';
 
 const XML = /\.xml$/i;
 
-const checkIsInvoice = ({ docType }: IndexRow): boolean => docType.startsWith('Invoice');
+const checkIsInvoice = ({ docType }: IndexRow): boolean =>
+  docType === DocType.Invoice || docType === DocType.InvoiceCorrection;
 
 const checkIsSameInvoice = (one: IndexRow, other: IndexRow): boolean =>
   one.docType === other.docType &&

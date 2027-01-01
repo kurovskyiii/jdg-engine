@@ -1,4 +1,4 @@
-import { INDEX_COLUMNS, SheetName } from '../settings/archive-layout.ts';
+import { INDEX_COLUMNS, SheetName } from '../archive/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;

@@ -1,5 +1,5 @@
+import type { Pit5Figures } from '../archive/figures.ts';
 import { previousMonth } from '../calendar/month.ts';
-import type { Pit5Figures } from '../documents/figures.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import type { DeclarationFigures } from './declaration-figures.ts';
 import { Status } from './status.ts';

@@ -1,7 +1,9 @@
-import { FolderPath } from '../settings/archive-layout.ts';
+import { FolderPath } from '../archive/archive-layout.ts';
+import { checkIsArchived, EntryStatus } from '../archive/entry-status.ts';
+import { checkHasVariant, Variant } from '../archive/variant.ts';
 import type { NameRegistry } from './name-registry.ts';
 import type { WorkEntry } from './plan-entry.ts';
-import { checkIsArchived, EntryStatus, stemOf } from './plan-entry.ts';
+import { stemOf } from './plan-entry.ts';
 import { unsortEntry } from './unsort-entry.ts';
 
 export interface Sidecar {
@@ -19,7 +21,7 @@ const checkIsMate = (sidecar: WorkEntry, candidate: WorkEntry): boolean => {
   }
   return sidecar.ext === 'docx'
     ? candidate.ext === 'pdf' && stemOf(candidate.name) === stemOf(sidecar.name)
-    : candidate.ext === 'xml' && /_UP[OP]/.test(candidate.fileName);
+    : candidate.ext === 'xml' && checkHasVariant(candidate, Variant.Upp, Variant.Upo);
 };
 
 // Why: a .docx is the editable source of the PDF of the same name, and an .xsl stylesheet renders

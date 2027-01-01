@@ -1,7 +1,7 @@
+import { FolderPath } from '../archive/archive-layout.ts';
 import { openFolder, openIndexBook, openRoot } from '../integrations/drive-archive.ts';
 import { prepareIndexBook } from '../integrations/prepare-index-book.ts';
 import { rebuildStaleTriggers } from '../integrations/schedule-triggers.ts';
-import { FolderPath } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 
 export function setUpArchive(settings: Settings): void {

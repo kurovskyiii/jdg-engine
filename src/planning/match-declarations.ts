@@ -1,6 +1,10 @@
+import type { Figures } from '../archive/figures.ts';
+import { checkIsDraFigures } from '../archive/figures.ts';
+import { Section } from '../archive/section.ts';
 import { nextMonth, previousMonth } from '../calendar/month.ts';
-import type { Figures } from '../documents/figures.ts';
-import { checkIsDraFigures } from '../documents/figures.ts';
+import { checkCounts } from '../documents/accounting.ts';
+import type { DocumentKind } from '../documents/document-kind.ts';
+import { Money } from '../documents/document-kind.ts';
 import type { FoundEntry, KnownArchive, KnownDeclaration } from './plan-entry.ts';
 
 const CENT = 0.01;
@@ -8,41 +12,38 @@ const CENT = 0.01;
 interface PeriodDocument {
   readonly amount: number | undefined;
   readonly data: Figures | undefined;
-  readonly docType: string | undefined;
-  readonly party: string | undefined;
   readonly period: string | undefined;
 }
 
-const keyOf = (party: string, period: string): string => `${party}|${period}`;
+const keyOf = (ledger: Section, period: string): string => `${ledger}|${period}`;
 
-export function declarationOf({
-  docType,
-  party = '',
-  period = '',
-  amount,
-  data,
-}: PeriodDocument): KnownDeclaration | undefined {
-  if (docType !== 'DRA' && docType !== 'PIT-5') {
-    return undefined;
-  }
+// Why: only ZUS and the tax are declared for a month and then paid, so only they have a period that
+// a payment may miss.
+const declaredLedger = (kind: DocumentKind | undefined, money: Money): Section | undefined =>
+  checkCounts(kind, money, Section.Zus, Section.Pit) ? kind?.accounting?.ledger : undefined;
+
+export function declarationOf(
+  kind: DocumentKind | undefined,
+  { amount, data, period = '' }: PeriodDocument,
+): KnownDeclaration | undefined {
+  const ledger = declaredLedger(kind, Money.Due);
   const due = amount ?? (data && checkIsDraFigures(data) ? data.total : undefined);
-  return due
+  return ledger && due
     ? {
         amount: due,
-        party,
+        ledger,
         period,
       }
     : undefined;
 }
 
-export const paymentKeyOf = ({
-  docType,
-  party = '',
-  period = '',
-}: PeriodDocument): string | undefined =>
-  (docType === 'Payment' && party === 'ZUS') || docType === 'PIT-Payment'
-    ? keyOf(party, period)
-    : undefined;
+export function paymentKeyOf(
+  kind: DocumentKind | undefined,
+  { period = '' }: Pick<PeriodDocument, 'period'>,
+): string | undefined {
+  const ledger = declaredLedger(kind, Money.Paid);
+  return ledger && keyOf(ledger, period);
+}
 
 // Why: a payment made in a month usually settles the month before; one made late or ahead of time
 // has the amount of another declaration that is still unpaid. Equal amounts go to the usual month
@@ -64,28 +65,29 @@ export function matchDeclarations(
   const found = entries.map((entry) => entry.found);
   const declarations = [
     ...known.declarations,
-    ...found.flatMap((document) => declarationOf(document) ?? []),
+    ...found.flatMap((document) => declarationOf(document.kind, document) ?? []),
   ];
   const paid = new Set(known.paid);
   for (const document of found) {
-    const key = document.isPeriodAssumed ? undefined : paymentKeyOf(document);
+    const key = document.isPeriodAssumed ? undefined : paymentKeyOf(document.kind, document);
     if (key !== undefined) {
       paid.add(key);
     }
   }
   const payments = found
-    .filter((document) => document.isPeriodAssumed && paymentKeyOf(document) !== undefined)
+    .filter((document) => document.isPeriodAssumed && declaredLedger(document.kind, Money.Paid))
     .sort((one, other) => (one.date ?? '').localeCompare(other.date ?? ''));
   for (const payment of payments) {
-    const { party = '', period: usual, amount = 0 } = payment;
-    if (usual !== undefined) {
+    const { amount = 0, kind, period: usual } = payment;
+    const ledger = declaredLedger(kind, Money.Paid);
+    if (ledger && usual !== undefined) {
       const period =
         periodsAround(usual).find(
           (candidate) =>
-            !paid.has(keyOf(party, candidate)) &&
+            !paid.has(keyOf(ledger, candidate)) &&
             declarations.some(
               (declaration) =>
-                declaration.party === party &&
+                declaration.ledger === ledger &&
                 declaration.period === candidate &&
                 Math.abs(declaration.amount - Math.abs(amount)) < CENT,
             ),
@@ -97,7 +99,7 @@ export function matchDeclarations(
         ];
       }
       payment.period = period;
-      paid.add(keyOf(party, period));
+      paid.add(keyOf(ledger, period));
     }
   }
 }

@@ -1,4 +1,4 @@
-import { SheetName } from '../settings/archive-layout.ts';
+import { SheetName } from '../archive/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 import { today } from './clock.ts';
 import { sha256Of } from './read-document-text.ts';

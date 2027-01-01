@@ -1,27 +1,28 @@
+import { FolderPath, SheetName } from '../archive/archive-layout.ts';
+import { checkIsArchived } from '../archive/entry-status.ts';
+import type { IndexRow } from '../archive/index-row.ts';
+import { periodFolder, Section } from '../archive/section.ts';
 import { monthOf, monthRange, previousMonth } from '../calendar/month.ts';
+import { buildCatalog } from '../catalog/build-catalog.ts';
 import { buildMonthRecords } from '../checks/build-month-records.ts';
 import type { YearRecord } from '../checks/build-year-records.ts';
 import { buildYearRecords } from '../checks/build-year-records.ts';
 import { findIntegrityProblems, selectTracked } from '../checks/find-integrity-problems.ts';
 import { selectUnchecked } from '../checks/find-unchecked.ts';
-import type { IndexRow } from '../checks/index-row.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
 import { writeAnnualReport } from '../checks/write-annual-report.ts';
 import { writeMonthlyReport } from '../checks/write-monthly-report.ts';
-import { Section } from '../documents/document-rule.ts';
 import type { MonthRow } from '../integrations/checklist-sheet.ts';
 import { writeChecklistSheet } from '../integrations/checklist-sheet.ts';
 import { checkedAt, today } from '../integrations/clock.ts';
 import { checkIsDrawn, rememberDrawn } from '../integrations/drawn-state.ts';
 import { folderUrl, listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatAdjustments, formatIndex } from '../integrations/format-index.ts';
-import { readAdjustments, readIndexRows } from '../integrations/index-sheet.ts';
+import { readAdjustments } from '../integrations/index-sheet.ts';
 import { markTrashed, withFigures } from '../integrations/maintain-archive.ts';
 import { readFileStates } from '../integrations/read-file-states.ts';
 import { sendReport, sheetLink } from '../integrations/send-report.ts';
 import { writeSummarySheet } from '../integrations/summary-sheet.ts';
-import { checkIsArchived } from '../planning/plan-entry.ts';
-import { FolderPath, SheetName } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
@@ -41,6 +42,7 @@ function monthRecordsUpTo(
 ): MonthRecord[] {
   return buildMonthRecords({
     adjustments: readAdjustments(book, settings),
+    catalog: buildCatalog(settings),
     months: monthRange(settings.firstMonth, lastMonth),
     rows: filed,
     settings,
@@ -55,7 +57,13 @@ const withExpensesFolder = (settings: Settings, records: readonly MonthRecord[])
     return {
       ...record,
       expensesFolder: hasExpenses
-        ? folderUrl(settings, `Periods/${record.month.replace('-', '/')}/${Section.Expenses}`)
+        ? folderUrl(
+            settings,
+            periodFolder({
+              month: record.month,
+              section: Section.Expenses,
+            }),
+          )
         : undefined,
     };
   });
@@ -73,6 +81,7 @@ const yearRecordsOf = (
   monthRecords: readonly MonthRecord[],
 ): YearRecord[] =>
   buildYearRecords({
+    catalog: buildCatalog(settings),
     monthRecords,
     rows: filed,
     settings,
@@ -111,7 +120,7 @@ function drawSheets(
 // something; the integrity of every file is still checked only on the 21st.
 export function refreshChecklist(book: Book, settings: Settings): void {
   drawSheets(book, settings, {
-    filed: filedOf(withFigures(book, readIndexRows(book, settings))),
+    filed: filedOf(withFigures(book, settings, buildCatalog(settings))),
     integrity: undefined,
   });
 }
@@ -128,7 +137,7 @@ export function redrawIfStale(settings: Settings): void {
 // Why: on the 21st every month up to the last one is checked, and every archived file for integrity.
 export function runMonthlyCheck(settings: Settings): void {
   const book = openIndexBook(settings);
-  const rows = withFigures(book, readIndexRows(book, settings));
+  const rows = withFigures(book, settings, buildCatalog(settings));
   const tracked = selectTracked(rows);
   const integrity = findIntegrityProblems(
     tracked,
@@ -158,7 +167,7 @@ export function runMonthlyCheck(settings: Settings): void {
 // only when one is overdue; the Checklist was drawn with the same years the day before.
 export function runAnnualCheck(settings: Settings): void {
   const book = openIndexBook(settings);
-  const filed = filedOf(withFigures(book, readIndexRows(book, settings)));
+  const filed = filedOf(withFigures(book, settings, buildCatalog(settings)));
   const years = yearRecordsOf(
     settings,
     filed,

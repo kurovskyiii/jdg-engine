@@ -1,25 +1,33 @@
-import { nextMonth } from '../calendar/month.ts';
+import type { MonthlyExpectation } from '../documents/document-kind.ts';
+import { Importance } from '../documents/document-kind.ts';
 import type { Client } from '../settings/settings.ts';
 import type { MonthFigures, MonthRecord, MonthStatuses } from './month-record.ts';
+import type { MonthlyExpectations } from './monthly-expectations.ts';
+import { dueDateOf } from './monthly-expectations.ts';
 import { Status, worstStatus } from './status.ts';
 
 const CENT = 0.01;
 
+interface Day {
+  readonly month: string;
+  readonly today: string;
+}
+
 export interface Judgement {
   readonly client: Client | undefined;
+  readonly expected: MonthlyExpectations;
   readonly firstMonth: string;
   readonly today: string;
 }
 
-// Why: declarations and payments of a month are due on its 20th, and the act signed for it by the
-// 20th of the month after; until then a missing one is still to come, not missing.
-const DUE_DAY = '20';
-
-const dueDateOf = (month: string): string => `${month}-${DUE_DAY}`;
-
-function untilDue(verdict: Verdict, due: string, today: string): Verdict {
+// Why: until its deadline a missing document is still to come, not missing.
+function untilDue(
+  verdict: Verdict,
+  expectation: MonthlyExpectation | undefined,
+  { month, today }: Day,
+): Verdict {
   const [status, issue] = verdict;
-  return status === Status.Bad && today < due
+  return status === Status.Bad && expectation && today < dueDateOf(expectation, month)
     ? [
         Status.Pending,
         issue,
@@ -63,8 +71,8 @@ function judgeReceived({ invoiced, received }: MonthFigures): Verdict {
   ];
 }
 
-function judgeAct({ invoiced, hasAct }: MonthFigures): Verdict {
-  if (!invoiced) {
+function judgeAct({ invoiced, hasAct }: MonthFigures, { expected }: Judgement): Verdict {
+  if (!invoiced || !expected.act) {
     return [
       Status.NotApplicable,
       undefined,
@@ -181,19 +189,22 @@ const problemOf = ([status, issue]: Verdict): string[] =>
     : [];
 
 export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRecord {
-  const { today } = judgement;
-  const due = dueDateOf(figures.month);
-  const invoice = untilDue(judgeInvoice(figures, judgement), due, today);
-  const received = untilDue(judgeReceived(figures), due, today);
-  const act = untilDue(judgeAct(figures), dueDateOf(nextMonth(figures.month)), today);
+  const { expected, today } = judgement;
+  const day: Day = {
+    month: figures.month,
+    today,
+  };
+  const invoice = untilDue(judgeInvoice(figures, judgement), expected.invoice, day);
+  const received = untilDue(judgeReceived(figures), expected.received, day);
+  const act = untilDue(judgeAct(figures, judgement), expected.act, day);
   const diff = judgeDiff(figures, judgement);
   const expenses = judgeExpenses(figures);
   const [draVerdict, uppVerdict] = judgeDeclaration(figures);
-  const dra = untilDue(draVerdict, due, today);
-  const upp = untilDue(uppVerdict, due, today);
+  const dra = untilDue(draVerdict, expected.dra, day);
+  const upp = untilDue(uppVerdict, expected.dra, day);
   // Why: a payment that does not match its declaration is wrong at once, whatever the date.
-  const zus = figures.zusPaid ? judgeZus(figures) : untilDue(judgeZus(figures), due, today);
-  const pit = figures.pitPaid ? judgePit(figures) : untilDue(judgePit(figures), due, today);
+  const zus = figures.zusPaid ? judgeZus(figures) : untilDue(judgeZus(figures), expected.zus, day);
+  const pit = figures.pitPaid ? judgePit(figures) : untilDue(judgePit(figures), expected.pit, day);
   const health = judgeHealth(figures);
   const issues = [
     ...problemOf(invoice),
@@ -217,8 +228,12 @@ export function judgeMonth(figures: MonthFigures, judgement: Judgement): MonthRe
     ...problemOf(health),
     ...figures.unchecked.other,
   ];
-  // Why: an act is signed on paper, often months later, so it is shown but never fails a month.
   const judged = [
+    ...(expected.act?.importance === Importance.Required
+      ? [
+          act,
+        ]
+      : []),
     invoice,
     received,
     diff,

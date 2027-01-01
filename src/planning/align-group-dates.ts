@@ -1,5 +1,5 @@
 import { METADATA_DATE } from '../documents/classify-document.ts';
-import { Confidence } from '../documents/document-rule.ts';
+import { Confidence } from '../documents/document-kind.ts';
 import type { FoundEntry } from './plan-entry.ts';
 
 const readDate = ({ found }: FoundEntry): string | undefined =>

@@ -1,4 +1,5 @@
-import type { Classification } from '../documents/document-rule.ts';
+import type { Classification } from '../documents/document-kind.ts';
+import { placeOf } from '../documents/placement.ts';
 import { fileNamePart } from '../text/file-name-part.ts';
 
 export interface DocumentFile {
@@ -8,8 +9,8 @@ export interface DocumentFile {
 
 // Why: the archive names a file <date>_<party>_<docType>[_<number>][_for-<period>][_<variant>].
 export function nameDocumentFile(found: Classification, date: string, ext: string): DocumentFile {
-  if (!found.period && found.rule.periodFromDate) {
-    found.period = found.rule.periodFromDate(date);
+  if (!found.period && found.kind.periodFromDate) {
+    found.period = found.kind.periodFromDate(date);
   }
   const { party, period, section } = found;
   const base = [
@@ -24,7 +25,7 @@ export function nameDocumentFile(found: Classification, date: string, ext: strin
     .join('_');
   return {
     fileName: `${base}.${ext}`,
-    folder: found.rule.place({
+    folder: placeOf(found, {
       date,
       party,
       period,

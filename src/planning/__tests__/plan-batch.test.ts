@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 
+import { EntryStatus } from '../../archive/entry-status.ts';
+import { buildCatalog } from '../../catalog/build-catalog.ts';
 import {
   DOCUMENT_NAMES,
   DOCUMENTS,
   inboxDocuments,
 } from '../../documents/__tests__/sample-documents.fixtures.ts';
-import { buildDocumentRules } from '../../documents/build-document-rules.ts';
-import { Confidence } from '../../documents/document-rule.ts';
+import { Confidence } from '../../documents/document-kind.ts';
 import type { SourceDocument } from '../../documents/source-document.ts';
 import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import { checkIsSameGroupName } from '../check-is-same-group-name.ts';
 import { planBatch } from '../plan-batch.ts';
 import type { KnownArchive, PlannedFile } from '../plan-entry.ts';
-import { EntryStatus } from '../plan-entry.ts';
 
-const rules = buildDocumentRules(SAMPLE_SETTINGS);
+const catalog = buildCatalog(SAMPLE_SETTINGS);
 const NOTHING_KNOWN: KnownArchive = {
   declarations: [],
   groups: new Map(),
@@ -29,12 +29,12 @@ const plan = (
   known: Partial<KnownArchive> = {},
 ): PlannedFile[] =>
   planBatch({
+    catalog,
     documents,
     known: {
       ...NOTHING_KNOWN,
       ...known,
     },
-    rules,
   });
 
 const documentOf = (

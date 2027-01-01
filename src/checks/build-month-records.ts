@@ -1,27 +1,37 @@
+import type { Adjustment, IndexRow } from '../archive/index-row.ts';
+import { Section } from '../archive/section.ts';
+import {
+  checkHasVariant,
+  checkIsConfirmationOrCopy,
+  checkIsCorrection,
+  Variant,
+} from '../archive/variant.ts';
 import { monthOf, previousMonth } from '../calendar/month.ts';
+import { checkCounts } from '../documents/accounting.ts';
+import type { Catalog } from '../documents/catalog.ts';
+import { baseTypeOf, DocType } from '../documents/doc-type.ts';
+import { Money } from '../documents/document-kind.ts';
 import type { Settings } from '../settings/settings.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import { readDeclarationFigures } from './declaration-figures.ts';
 import { findUnchecked } from './find-unchecked.ts';
 import { checkHealthBase } from './health-base.ts';
-import type { Adjustment, IndexRow } from './index-row.ts';
-import { checkIsConfirmationOrCopy, checkIsCorrection } from './index-row.ts';
 import { joinInvoiceCopies } from './invoice-copies.ts';
 import { judgeMonth } from './judge-month.ts';
 import { matchExpenses } from './match-expenses.ts';
 import type { DocumentLinks, MonthRecord } from './month-record.ts';
+import { readExpectations } from './monthly-expectations.ts';
 
 const PERCENT = 100;
 
 export interface MonthRecordsInput {
   readonly adjustments: readonly Adjustment[];
+  readonly catalog: Catalog;
   readonly months: readonly string[];
   readonly rows: readonly IndexRow[];
   readonly settings: Pick<Settings, 'client' | 'firstMonth'>;
   readonly today: string;
 }
-
-const ACT = /^Act-\d+$/;
 
 // Why: the PDF of a declaration is the one a person can read, so a link goes to it first.
 function linkOf(rows: readonly IndexRow[]): string | undefined {
@@ -71,6 +81,7 @@ const adjusted = (
 export function buildMonthRecords({
   rows: allRows,
   adjustments,
+  catalog,
   months,
   settings,
   today,
@@ -78,29 +89,35 @@ export function buildMonthRecords({
   const rows = joinInvoiceCopies(allRows);
   const figures = readDeclarationFigures(rows);
   const client = settings.client?.name;
-  const expensesOf = matchExpenses(rows);
+  const expensesOf = matchExpenses(rows, catalog);
+  const expected = readExpectations(catalog);
+  const counted = (money: Money, ledger: Section): IndexRow[] =>
+    rows.filter((row) => checkCounts(catalog.kindOf(row), money, ledger));
+  const fromClient = (candidates: readonly IndexRow[]): IndexRow[] =>
+    candidates.filter(({ party }) => client !== undefined && party === client);
+  const sales = fromClient(counted(Money.Due, Section.Income));
+  const receipts = fromClient(counted(Money.Paid, Section.Income));
+  const clientActs = fromClient(rows.filter(({ docType }) => baseTypeOf(docType) === DocType.Act));
+  const declarations = counted(Money.Due, Section.Zus);
+  const zusPaid = counted(Money.Paid, Section.Zus);
+  const taxDue = counted(Money.Due, Section.Pit);
+  const taxPaid = counted(Money.Paid, Section.Pit);
   return months.map((month) => {
     const period = previousMonth(month);
-    const ofClient = (docType: string | RegExp): IndexRow[] =>
-      rows.filter(
-        (row) =>
-          client !== undefined &&
-          row.party === client &&
-          (typeof docType === 'string' ? row.docType === docType : docType.test(row.docType)) &&
-          monthOf(row.date) === month,
-      );
-    const forPeriod = (test: (row: IndexRow) => boolean): IndexRow[] =>
-      rows.filter((row) => row.period === period && test(row));
-    const draDocuments = forPeriod(
-      (row) => row.docType === 'DRA' && checkIsReadableDeclaration(row) && !checkIsCorrection(row),
+    const inMonth = (candidates: readonly IndexRow[]): IndexRow[] =>
+      candidates.filter(({ date }) => monthOf(date) === month);
+    const forPeriod = (candidates: readonly IndexRow[]): IndexRow[] =>
+      candidates.filter((row) => row.period === period);
+    const draDocuments = forPeriod(declarations).filter(
+      (row) => checkIsReadableDeclaration(row) && !checkIsCorrection(row),
     );
-    const invoices = ofClient('Invoice');
-    const payments = ofClient('Payment');
-    const acts = ofClient(ACT);
-    const upps = forPeriod((row) => row.docType === 'DRA' && /_UPP/.test(row.fileName));
-    const zusPayments = forPeriod((row) => row.party === 'ZUS' && row.docType === 'Payment');
-    const pit5s = forPeriod((row) => row.docType === 'PIT-5');
-    const pitPayments = forPeriod((row) => row.docType === 'PIT-Payment');
+    const invoices = inMonth(sales);
+    const payments = inMonth(receipts);
+    const acts = inMonth(clientActs);
+    const upps = forPeriod(declarations).filter((row) => checkHasVariant(row, Variant.Upp));
+    const zusPayments = forPeriod(zusPaid);
+    const pit5s = forPeriod(taxDue);
+    const pitPayments = forPeriod(taxPaid);
     const invoiced = totalOf(invoices);
     const received = totalOf(payments);
     const fee = adjusted(adjustments, client, month);
@@ -119,7 +136,7 @@ export function buildMonthRecords({
         hasUpp: upps.length > 0,
         health: checkHealthBase(period, figures),
         invoiced,
-        isHoliday: forPeriod((row) => /RWS-Decision/.test(row.docType)).length > 0,
+        isHoliday: forPeriod(rows).some(({ docType }) => docType === DocType.RwsDecision),
         links: linksOf({
           act: acts,
           dra: draDocuments,
@@ -131,7 +148,7 @@ export function buildMonthRecords({
           zus: zusPayments,
         }),
         month,
-        offset: adjusted(adjustments, 'ZUS', period),
+        offset: adjusted(adjustments, Section.Zus, period),
         period,
         pit5: totalOf(pit5s),
         pitPaid: totalOf(pitPayments),
@@ -141,6 +158,7 @@ export function buildMonthRecords({
       },
       {
         client: settings.client,
+        expected,
         firstMonth: settings.firstMonth,
         today,
       },

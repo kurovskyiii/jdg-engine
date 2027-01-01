@@ -1,9 +1,9 @@
-import type { Adjustment, IndexRow } from '../checks/index-row.ts';
-import { readFigures, writeFigures } from '../documents/figures-json.ts';
+import type { IndexColumn } from '../archive/archive-layout.ts';
+import { INDEX_COLUMNS, SheetName } from '../archive/archive-layout.ts';
+import { readFigures, writeFigures } from '../archive/figures-json.ts';
+import type { Adjustment, IndexRow } from '../archive/index-row.ts';
 import { checkIsSameGroupName } from '../planning/check-is-same-group-name.ts';
 import type { PlannedFile, Rename } from '../planning/plan-entry.ts';
-import type { IndexColumn } from '../settings/archive-layout.ts';
-import { INDEX_COLUMNS, SheetName } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;

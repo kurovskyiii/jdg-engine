@@ -1,11 +1,12 @@
-import type { IndexRow } from '../checks/index-row.ts';
-import { checkIsArchived } from './plan-entry.ts';
+import { ArchiveRoot } from '../archive/archive-layout.ts';
+import { checkIsArchived } from '../archive/entry-status.ts';
+import type { IndexRow } from '../archive/index-row.ts';
+import { baseTypeOf } from '../documents/doc-type.ts';
 
 // Why: a year has its months to keep the documents apart, while a contract or a company folder only
 // grows, so a type that fills it gets a folder of its own there.
-const GROWING_FOLDER = /^(?:Contracts|Company)\/[^/]+$/;
+const GROWING_FOLDER = new RegExp(`^(?:${ArchiveRoot.Contracts}|${ArchiveRoot.Company})/[^/]+$`);
 const MOST_IN_FOLDER = 5;
-const NUMBER = /-\d\d$/;
 
 const PLURALS: readonly (readonly [
   RegExp,
@@ -41,7 +42,7 @@ function pluralOf(type: string): string {
 
 export function typeFolderOf(folder: string, docType: string): string | undefined {
   return GROWING_FOLDER.test(folder) && docType
-    ? `${folder}/${pluralOf(docType.replace(NUMBER, ''))}`
+    ? `${folder}/${pluralOf(baseTypeOf(docType))}`
     : undefined;
 }
 

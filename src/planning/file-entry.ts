@@ -1,8 +1,8 @@
-import type { Classification } from '../documents/document-rule.ts';
-import { Confidence } from '../documents/document-rule.ts';
+import { EntryStatus } from '../archive/entry-status.ts';
+import type { Classification } from '../documents/document-kind.ts';
+import { Confidence } from '../documents/document-kind.ts';
 import { findDoubts } from '../documents/find-doubts.ts';
 import type { WorkEntry } from './plan-entry.ts';
-import { EntryStatus } from './plan-entry.ts';
 
 export function fileEntry(entry: WorkEntry, found: Classification): void {
   const doubts = findDoubts(found);

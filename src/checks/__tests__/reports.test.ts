@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 
+import { FEBRUARY, rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
+import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
 import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import { buildMonthRecords } from '../build-month-records.ts';
 import type { YearRecord } from '../build-year-records.ts';
 import { findIntegrityProblems } from '../find-integrity-problems.ts';
 import { writeAnnualReport } from '../write-annual-report.ts';
 import { writeMonthlyReport } from '../write-monthly-report.ts';
-import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
 import { yearRecordOf } from './year-record.fixtures.ts';
 
 // Why: long after every due date, so a missing document counts as missing.
@@ -66,6 +67,7 @@ describe('findIntegrityProblems', () => {
 
 describe('writeMonthlyReport', () => {
   const records = buildMonthRecords({
+    catalog: SAMPLE_CATALOG,
     adjustments: [],
     months: [
       '2026-02',
@@ -110,6 +112,7 @@ describe('writeMonthlyReport', () => {
 
   it('leaves out what Adjustments explain', () => {
     const offset = buildMonthRecords({
+      catalog: SAMPLE_CATALOG,
       adjustments: [
         {
           amount: 1,

@@ -1,9 +1,11 @@
-import { FolderPath } from '../settings/archive-layout.ts';
+import { FolderPath } from '../archive/archive-layout.ts';
+import { checkIsArchived } from '../archive/entry-status.ts';
+import { placeOf } from '../documents/placement.ts';
 import { nameDocumentFile } from './document-file-name.ts';
 import { fileEntry } from './file-entry.ts';
 import type { NameRegistry } from './name-registry.ts';
 import type { FoundEntry, WorkEntry } from './plan-entry.ts';
-import { checkIsArchived, stemOf } from './plan-entry.ts';
+import { stemOf } from './plan-entry.ts';
 import { typeFolderOf } from './type-folders.ts';
 import { unsortEntry } from './unsort-entry.ts';
 
@@ -41,11 +43,11 @@ function nameAfterMain(entry: FoundEntry, main: WorkEntry, suffix: string): bool
   }
   const { found } = entry;
   found.party = main.party;
-  found.docType = main.docType;
+  found.docType = main.docType ?? found.docType;
   found.period = found.period ?? main.period;
   found.number = main.number;
   found.date = main.date;
-  const ownPlace = found.rule.place({
+  const ownPlace = placeOf(found, {
     date: main.date ?? '',
     party: found.party,
     period: found.period,

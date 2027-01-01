@@ -1,4 +1,4 @@
-import { FolderPath, INDEX_BOOK } from '../settings/archive-layout.ts';
+import { FolderPath, INDEX_BOOK } from '../archive/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 
 type Folder = GoogleAppsScript.Drive.Folder;

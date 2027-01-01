@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 
+import { rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
+import type { IndexRow } from '../../archive/index-row.ts';
+import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
 import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import type { YearRecord } from '../build-year-records.ts';
 import { buildYearRecords } from '../build-year-records.ts';
-import type { IndexRow } from '../index-row.ts';
 import type { MonthRecord } from '../month-record.ts';
 import { Status } from '../status.ts';
-import { rowOf } from './index-row.fixtures.ts';
 import { monthRecordOf } from './month-record.fixtures.ts';
 
 const monthsWith = (status: Status | undefined): MonthRecord[] =>
@@ -49,6 +50,7 @@ const year2026 = (
   monthRecords = monthsWith(Status.Ok),
 ): YearRecord | undefined =>
   buildYearRecords({
+    catalog: SAMPLE_CATALOG,
     monthRecords,
     rows,
     settings: SAMPLE_SETTINGS,
@@ -94,7 +96,10 @@ describe('buildYearRecords', () => {
     expect(year2026(without('PIT-36'), '2027-05-01')?.issues).toEqual([
       '2026: no PIT-36',
     ]);
-    expect(year2026(without('Nonresident-Tax'), '2027-04-02')?.statuses.taxCert).toBe(Status.Warn);
+    expect(year2026(without('Nonresident-Tax'), '2027-04-02')?.documents).toContainEqual({
+      label: 'tax certificate from the client',
+      status: Status.Warn,
+    });
   });
 
   it('expects no tax certificate for a year the client was not invoiced', () => {
@@ -102,7 +107,10 @@ describe('buildYearRecords', () => {
       ({ docType }) => docType !== 'Invoice' && docType !== 'Nonresident-Tax',
     );
 
-    expect(year2026(rows, '2027-06-01')?.statuses.taxCert).toBe(Status.NotApplicable);
+    expect(year2026(rows, '2027-06-01')?.documents).toContainEqual({
+      label: 'tax certificate from the client',
+      status: Status.NotApplicable,
+    });
   });
 
   it('counts the months that are not OK', () => {
@@ -119,6 +127,7 @@ describe('buildYearRecords', () => {
 
   it('starts the first year at the first month', () => {
     const [first] = buildYearRecords({
+      catalog: SAMPLE_CATALOG,
       monthRecords: [],
       rows: [],
       settings: SAMPLE_SETTINGS,

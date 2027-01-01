@@ -41,7 +41,17 @@ Recognised documents:
 - **Other documents**: bank confirmations, client contract documents, invoices outside KSeF, vendor contracts, terms and
   privacy policies.
 
-Rules live in [`src/documents/rules`](src/documents/rules), in the order of [`build-document-rules.ts`](src/documents/build-document-rules.ts).
+The catalogue in [`src/catalog`](src/catalog) holds one entry per kind of document, and nothing else in the engine knows
+what a kind means. An entry says:
+
+- **the forms it arrives in**: how to recognise each and what to read from it;
+- **the fields it must have**, so that one not read is shown for checking;
+- **where it is filed**;
+- **what its amount means in the books**: money due or paid, quoted or returned, for sales, expenses, ZUS or tax;
+- **when it is expected**: every month or every year, its deadline, and whether a missing one fails the check.
+
+A document is tried against official formats and marks first, then against layouts known from a bank, and last against the
+labels any bank or shop prints.
 
 ## Settings
 
@@ -116,14 +126,18 @@ functions.
 
 | Folder | Holds |
 |---|---|
-| `src/settings` | the JDG_* settings, folder and sheet names |
 | `src/calendar`, `src/text` | dates, months, amounts, file names |
-| `src/documents` | document types: how to recognise them, what to read, where they go |
+| `src/schedule` | when each entry point runs |
+| `src/settings` | the JDG_* settings |
+| `src/archive` | the archive itself: folders, sheets, sections, the rows of the Index, statuses, variants in file names |
+| `src/documents` | what a kind of document is, how one is recognised, and the readers of invoices, transfers and letters |
+| `src/catalog` | the kinds of documents: forms, fields, place, meaning of the money, deadlines |
 | `src/planning` | a batch: one date per group, confirmations to their declaration, unique names, duplicates |
 | `src/checks` | monthly, annual and integrity checks, report texts |
 | `src/integrations` | Drive, Sheets, OCR, mail and triggers: everything that calls Apps Script |
-| `src/schedule` | when each entry point runs |
 | `src/entrypoints`, `src/main.ts` | the runs the triggers start |
+
+A folder imports only from those above it, and `planning` and `checks` not from each other; a test keeps it so.
 
 The code follows [droneey/constitution](https://github.com/droneey/constitution), as `constitution.yaml` declares.
 Its presets in `.droneey/constitution/presets.gen` configure TypeScript, Biome, bun test, rumdl, yamllint, tombi,

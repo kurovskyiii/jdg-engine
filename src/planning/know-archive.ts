@@ -1,14 +1,15 @@
-import type { IndexRow } from '../checks/index-row.ts';
-import { checkIsConfirmationOrCopy } from '../checks/index-row.ts';
+import { checkIsArchived, EntryStatus } from '../archive/entry-status.ts';
+import type { IndexRow } from '../archive/index-row.ts';
+import { checkIsConfirmationOrCopy } from '../archive/variant.ts';
+import type { Catalog } from '../documents/catalog.ts';
 import { declarationOf, paymentKeyOf } from './match-declarations.ts';
+import { checkNamesPayee } from './match-payees.ts';
 import type { KnownArchive, KnownDeclaration, KnownGroup, KnownInvoice } from './plan-entry.ts';
-import { checkIsArchived, EntryStatus, stemOf } from './plan-entry.ts';
-
-const INVOICE = /Invoice|Proforma/;
+import { stemOf } from './plan-entry.ts';
 
 // Why: the planner names a new document among the files already archived, so it learns their
 // paths, checksums, groups and invoices from the Index.
-export function knowArchive(rows: readonly IndexRow[]): KnownArchive {
+export function knowArchive(rows: readonly IndexRow[], catalog: Catalog): KnownArchive {
   const groups = new Map<string, KnownGroup>();
   const hashes = new Map<string, string>();
   const declarations: KnownDeclaration[] = [];
@@ -34,15 +35,16 @@ export function knowArchive(rows: readonly IndexRow[]): KnownArchive {
         folder: row.folder,
       });
     }
-    const declaration = declarationOf(row);
+    const kind = catalog.kindOf(row);
+    const declaration = declarationOf(kind, row);
     if (declaration) {
       declarations.push(declaration);
     }
-    const payment = paymentKeyOf(row);
+    const payment = paymentKeyOf(kind, row);
     if (payment !== undefined) {
       paid.add(payment);
     }
-    if (INVOICE.test(row.docType) && row.amount !== undefined) {
+    if (checkNamesPayee(kind) && row.amount !== undefined) {
       invoices.push({
         amount: row.amount,
         date: row.date,

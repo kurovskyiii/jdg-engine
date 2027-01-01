@@ -1,8 +1,8 @@
+import { SheetName } from '../archive/archive-layout.ts';
 import { yearOf } from '../calendar/month.ts';
 import type { YearRecord } from '../checks/build-year-records.ts';
 import type { DocumentKey, MonthRecord } from '../checks/month-record.ts';
 import { Status } from '../checks/status.ts';
-import { SheetName } from '../settings/archive-layout.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import { firstDayOf } from './month-date.ts';
 import type { Column } from './sheet-table.ts';

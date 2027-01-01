@@ -1,5 +1,5 @@
+import { SheetName } from '../archive/archive-layout.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
-import { SheetName } from '../settings/archive-layout.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import { firstDayOf } from './month-date.ts';
 import type { Column } from './sheet-table.ts';

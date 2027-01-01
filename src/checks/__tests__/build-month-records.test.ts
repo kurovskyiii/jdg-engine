@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'bun:test';
 
+import { FEBRUARY, rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
+import type { Adjustment, IndexRow } from '../../archive/index-row.ts';
+import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
 import {
   SAMPLE_SETTINGS,
   SETTINGS_WITHOUT_CLIENT,
 } from '../../settings/__tests__/settings.fixtures.ts';
 import { buildMonthRecords } from '../build-month-records.ts';
-import type { Adjustment, IndexRow } from '../index-row.ts';
 import type { MonthRecord } from '../month-record.ts';
 import { Status } from '../status.ts';
-import { FEBRUARY, rowOf } from './index-row.fixtures.ts';
 
 // Why: long after every due date, so a missing document counts as missing.
 const LONG_AFTER = '2099-01-01';
@@ -19,6 +20,7 @@ const monthOf = (
   adjustments: readonly Adjustment[] = [],
 ): MonthRecord => {
   const [record] = buildMonthRecords({
+    catalog: SAMPLE_CATALOG,
     adjustments,
     months: [
       month,
@@ -74,6 +76,7 @@ describe('buildMonthRecords', () => {
   it('does not expect an invoice in the first month without one, nor without a client', () => {
     expect(monthOf([], '2026-01').statuses.invoice).toBe(Status.NotApplicable);
     const [record] = buildMonthRecords({
+      catalog: SAMPLE_CATALOG,
       adjustments: [],
       months: [
         '2026-03',
@@ -344,6 +347,7 @@ describe('buildMonthRecords', () => {
 
   it('counts what is missing before its due date as still to come', () => {
     const [record] = buildMonthRecords({
+      catalog: SAMPLE_CATALOG,
       adjustments: [],
       months: [
         '2026-03',
@@ -367,6 +371,7 @@ describe('buildMonthRecords', () => {
       amount: -600,
     }).filter(({ docType }) => docType !== 'Act-04');
     const [record] = buildMonthRecords({
+      catalog: SAMPLE_CATALOG,
       adjustments: [],
       months: [
         '2026-02',

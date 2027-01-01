@@ -1,4 +1,5 @@
-import { buildDocumentRules } from '../documents/build-document-rules.ts';
+import { FolderPath } from '../archive/archive-layout.ts';
+import { buildCatalog } from '../catalog/build-catalog.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
 import { openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import { formatIndex } from '../integrations/format-index.ts';
@@ -12,7 +13,6 @@ import { gatherCrowdedTypes, renameArchived } from '../integrations/maintain-arc
 import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
 import { knowArchive } from '../planning/know-archive.ts';
 import { planBatch } from '../planning/plan-batch.ts';
-import { FolderPath } from '../settings/archive-layout.ts';
 import type { Settings } from '../settings/settings.ts';
 import { extensionOf } from '../text/extension-of.ts';
 import { redrawIfStale, refreshChecklist } from './run-checks.ts';
@@ -86,13 +86,14 @@ export function fileInbox(settings: Settings): void {
   }
   const read = readInbox(files, settings);
   const book = openIndexBook(settings);
+  const catalog = buildCatalog(settings);
   dropIndexRows(book, new Set(read.keys()));
   const planned = planBatch({
+    catalog,
     documents: [
       ...read.values(),
     ].map(([, document]) => document),
-    known: knowArchive(readIndexRows(book, settings)),
-    rules: buildDocumentRules(settings),
+    known: knowArchive(readIndexRows(book, settings), catalog),
   });
   for (const { renameKnown } of planned) {
     if (renameKnown) {

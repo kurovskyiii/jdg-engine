@@ -1,7 +1,10 @@
+import type { IndexRow } from '../archive/index-row.ts';
+import { checkIsConfirmationOrCopy } from '../archive/variant.ts';
 import { monthRange, yearOf } from '../calendar/month.ts';
+import type { Catalog } from '../documents/catalog.ts';
+import type { YearlyExpectation } from '../documents/document-kind.ts';
+import { Importance } from '../documents/document-kind.ts';
 import type { Settings } from '../settings/settings.ts';
-import type { IndexRow } from './index-row.ts';
-import { checkIsConfirmationOrCopy } from './index-row.ts';
 import type { MonthRecord } from './month-record.ts';
 import { Status } from './status.ts';
 
@@ -10,52 +13,24 @@ import { Status } from './status.ts';
 const KEPT_YEARS = 6;
 const MONTHS_DUE = '01-21';
 
-type YearItem = 'health' | 'kpir' | 'pit36' | 'taxCert';
-
-interface YearEndDocument {
-  readonly due: string;
-  readonly label: string;
-  readonly missing: Status;
-  readonly test: (row: IndexRow, year: string) => boolean;
-}
-
-const YEAR_END: Readonly<Record<YearItem, YearEndDocument>> = {
-  kpir: {
-    due: '01-21',
-    label: 'KPiR',
-    missing: Status.Bad,
-    test: (row, year) => row.docType === 'KPiR' && row.period === year,
-  },
-  taxCert: {
-    due: '04-01',
-    label: 'tax certificate from the client',
-    missing: Status.Warn,
-    test: (row, year) => row.docType === 'Nonresident-Tax' && row.period === year,
-  },
-  pit36: {
-    due: '05-01',
-    label: 'PIT-36',
-    missing: Status.Bad,
-    test: (row, year) => row.docType === 'PIT-36' && row.period === year,
-  },
-  health: {
-    due: '05-21',
-    label: 'DRA for April (annual health settlement)',
-    missing: Status.Bad,
-    test: (row, year) => row.docType === 'DRA' && row.period === `${Number(year) + 1}-04`,
-  },
+const MISSING: Readonly<Record<Importance, Status>> = {
+  [Importance.Required]: Status.Bad,
+  [Importance.Advised]: Status.Warn,
+  [Importance.Informative]: Status.Info,
 };
 
-export interface YearStatuses {
-  readonly health: Status;
-  readonly kpir: Status;
-  readonly months: Status;
-  readonly pit36: Status;
+export interface YearDocument {
+  readonly label: string;
   readonly status: Status;
-  readonly taxCert: Status;
+}
+
+export interface YearStatuses {
+  readonly months: Status;
+  readonly status: Status;
 }
 
 export interface YearRecord {
+  readonly documents: readonly YearDocument[];
   readonly issues: readonly string[];
   readonly keepUntil: string;
   readonly months: string;
@@ -65,6 +40,7 @@ export interface YearRecord {
 }
 
 export interface YearRecordsInput {
+  readonly catalog: Catalog;
   readonly monthRecords: readonly MonthRecord[];
   readonly rows: readonly IndexRow[];
   readonly settings: Pick<Settings, 'client' | 'firstMonth'>;
@@ -117,20 +93,32 @@ function judgeMonths(
   ];
 }
 
-function checkIsCertificateDue(
-  { documents, year }: Year,
-  { settings: { client } }: YearRecordsInput,
-): boolean {
-  return (
-    client?.taxCertificate === true &&
-    documents.some(
-      (row) => row.party === client.name && row.docType === 'Invoice' && yearOf(row.date) === year,
-    )
-  );
+interface YearKind {
+  readonly expectation: YearlyExpectation;
+  readonly types: readonly string[];
 }
 
-function judgeDocument(year: Year, { test, due, missing, label }: YearEndDocument): Status {
-  if (year.documents.some((row) => test(row, year.year))) {
+const yearKinds = ({ kinds }: Catalog): YearKind[] =>
+  kinds
+    .flatMap(({ types, yearly }) =>
+      yearly
+        ? [
+            {
+              expectation: yearly,
+              types,
+            },
+          ]
+        : [],
+    )
+    .sort((one, other) => one.expectation.due.localeCompare(other.expectation.due));
+
+function judgeDocument(year: Year, { expectation, types }: YearKind): Status {
+  const { due, importance, isExpected, label, periodOf } = expectation;
+  const period = periodOf?.(year.year) ?? year.year;
+  if (isExpected?.(year.documents, year.year) === false) {
+    return Status.NotApplicable;
+  }
+  if (year.documents.some((row) => types.includes(row.docType) && row.period === period)) {
     return Status.Ok;
   }
   if (!year.checkIsDue(due)) {
@@ -138,7 +126,7 @@ function judgeDocument(year: Year, { test, due, missing, label }: YearEndDocumen
     return Status.NotApplicable;
   }
   year.issues.push(`${year.year}: no ${label}`);
-  return missing;
+  return MISSING[importance];
 }
 
 function overallStatus(statuses: readonly Status[]): Status {
@@ -157,6 +145,7 @@ function overallStatus(statuses: readonly Status[]): Status {
 // Why: each year-end document is judged only after its deadline in the next year.
 export function buildYearRecords(input: YearRecordsInput): YearRecord[] {
   const documents = input.rows.filter((row) => !checkIsConfirmationOrCopy(row));
+  const expected = yearKinds(input.catalog);
   const years: string[] = [];
   for (
     let year = Number(yearOf(input.settings.firstMonth));
@@ -174,22 +163,19 @@ export function buildYearRecords(input: YearRecordsInput): YearRecord[] {
       year: name,
     };
     const [months, counted] = judgeMonths(year, input);
-    const isCertificateDue = checkIsCertificateDue(year, input);
-    const items: Readonly<Record<YearItem, Status>> = {
-      kpir: judgeDocument(year, YEAR_END.kpir),
-      taxCert: isCertificateDue ? judgeDocument(year, YEAR_END.taxCert) : Status.NotApplicable,
-      pit36: judgeDocument(year, YEAR_END.pit36),
-      health: judgeDocument(year, YEAR_END.health),
-    };
+    const judged = expected.map((kind) => ({
+      label: kind.expectation.label,
+      status: judgeDocument(year, kind),
+    }));
     const statuses = {
-      ...items,
       months,
       status: overallStatus([
         months,
-        ...Object.values(items),
+        ...judged.map(({ status }) => status),
       ]),
     };
     return {
+      documents: judged,
       issues: year.issues,
       keepUntil: `${Number(name) + KEPT_YEARS}-12-31`,
       months: counted,

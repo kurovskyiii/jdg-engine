@@ -1,5 +1,6 @@
+import { checkIsArchived } from '../archive/entry-status.ts';
 import type { Rename, WorkEntry } from './plan-entry.ts';
-import { checkIsArchived, pathOf, stemOf } from './plan-entry.ts';
+import { pathOf, stemOf } from './plan-entry.ts';
 
 const numberedNote = (number: number): string =>
   `same name as another document, numbered _${number}`;

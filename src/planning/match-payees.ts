@@ -1,15 +1,19 @@
+import { Section } from '../archive/section.ts';
+import { checkCounts } from '../documents/accounting.ts';
+import type { DocumentKind } from '../documents/document-kind.ts';
+import { Money, UNKNOWN_PARTY } from '../documents/document-kind.ts';
 import type { FoundEntry, KnownInvoice } from './plan-entry.ts';
 
 const CENT = 0.01;
-const INVOICE = /Invoice|Proforma/;
+
+// Why: a proforma is no proof of a cost, but it names who is paid as well as an invoice does.
+export const checkNamesPayee = (kind: DocumentKind | undefined): boolean =>
+  checkCounts(kind, Money.Due, Section.Income, Section.Expenses) ||
+  checkCounts(kind, Money.Quoted, Section.Income, Section.Expenses);
 
 const batchInvoices = (entries: readonly FoundEntry[]): KnownInvoice[] =>
-  entries.flatMap(({ found: { docType, amount, party, date } }) =>
-    docType !== undefined &&
-    INVOICE.test(docType) &&
-    amount &&
-    party !== undefined &&
-    party !== 'Unknown'
+  entries.flatMap(({ found: { kind, amount, party, date } }) =>
+    checkNamesPayee(kind) && amount && party !== undefined && party !== UNKNOWN_PARTY
       ? [
           {
             amount,
@@ -30,8 +34,12 @@ export function matchPayees(
     ...batchInvoices(entries),
   ];
   for (const { found } of entries) {
-    const { amount } = found;
-    if (found.party !== 'Unknown' || found.docType !== 'Payment' || amount === undefined) {
+    const { amount, kind, party } = found;
+    if (
+      party !== UNKNOWN_PARTY ||
+      amount === undefined ||
+      !checkCounts(kind, Money.Paid, Section.Income, Section.Expenses)
+    ) {
       continue;
     }
     const invoice = invoices.find(

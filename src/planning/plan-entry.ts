@@ -1,17 +1,7 @@
-import type { Classification, Confidence } from '../documents/document-rule.ts';
-import type { Figures } from '../documents/figures.ts';
-
-export enum EntryStatus {
-  Filed = 'filed',
-  Check = 'check',
-  Unsorted = 'unsorted',
-  Duplicate = 'duplicate',
-  Deleted = 'deleted',
-}
-
-// Why: a document with a field left to check is filed like any other and waits in its place.
-export const checkIsArchived = (status: string): boolean =>
-  status === EntryStatus.Filed || status === EntryStatus.Check;
+import type { EntryStatus } from '../archive/entry-status.ts';
+import type { Figures } from '../archive/figures.ts';
+import type { Section } from '../archive/section.ts';
+import type { Classification, Confidence } from '../documents/document-kind.ts';
 
 export enum SpecialRule {
   Unsorted = 'UNSORTED',
@@ -33,7 +23,7 @@ export interface KnownInvoice {
 
 export interface KnownDeclaration {
   readonly amount: number;
-  readonly party: string;
+  readonly ledger: Section;
   readonly period: string;
 }
 

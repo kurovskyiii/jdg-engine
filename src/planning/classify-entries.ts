@@ -1,11 +1,12 @@
+import { FolderPath } from '../archive/archive-layout.ts';
+import { EntryStatus } from '../archive/entry-status.ts';
+import type { Catalog } from '../documents/catalog.ts';
 import { classifyDocument } from '../documents/classify-document.ts';
-import type { DocumentRule } from '../documents/document-rule.ts';
-import { Confidence } from '../documents/document-rule.ts';
+import { Confidence } from '../documents/document-kind.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
-import { FolderPath } from '../settings/archive-layout.ts';
 import { newEntry } from './new-entry.ts';
 import type { WorkEntry } from './plan-entry.ts';
-import { EntryStatus, SpecialRule } from './plan-entry.ts';
+import { SpecialRule } from './plan-entry.ts';
 
 const SIDECAR_EXTENSIONS = new Set([
   'docx',
@@ -18,9 +19,9 @@ export interface ClassifiedBatch {
 }
 
 export interface Batch {
+  readonly catalog: Catalog;
   readonly documents: readonly SourceDocument[];
   readonly knownHashes: ReadonlyMap<string, string>;
-  readonly rules: readonly DocumentRule[];
 }
 
 function markDuplicate(entry: WorkEntry, original: string): void {
@@ -32,12 +33,12 @@ function markDuplicate(entry: WorkEntry, original: string): void {
   entry.notes.push(`same bytes as ${original}`);
 }
 
-function classifyEntry(entry: WorkEntry, document: SourceDocument, rules: Batch['rules']): void {
-  const found = classifyDocument(document, rules);
+function classifyEntry(entry: WorkEntry, document: SourceDocument, catalog: Catalog): void {
+  const found = classifyDocument(document, catalog);
   if (found) {
     entry.found = found;
-    entry.rule = found.rule.id;
-    entry.isSecondary = found.rule.isSecondary === true;
+    entry.rule = found.form.id;
+    entry.isSecondary = found.form.isSecondary === true;
   } else {
     entry.rule = SpecialRule.Unsorted;
     entry.status = EntryStatus.Unsorted;
@@ -65,7 +66,7 @@ export function classifyEntries(batch: Batch): ClassifiedBatch {
       entry.rule = SpecialRule.Sidecar;
       sidecars.push(entry);
     } else {
-      classifyEntry(entry, document, batch.rules);
+      classifyEntry(entry, document, batch.catalog);
     }
     return entry;
   });

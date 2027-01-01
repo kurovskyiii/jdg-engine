@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'bun:test';
 
+import { buildCatalog } from '../../catalog/build-catalog.ts';
 import {
   SAMPLE_SETTINGS,
   SETTINGS_WITHOUT_CLIENT,
 } from '../../settings/__tests__/settings.fixtures.ts';
-import { buildDocumentRules } from '../build-document-rules.ts';
 import { classifyDocument } from '../classify-document.ts';
-import { Confidence } from '../document-rule.ts';
+import { Confidence } from '../document-kind.ts';
+import { placeOf } from '../placement.ts';
 import { DOCUMENT_CASES } from './document-cases.fixtures.ts';
 
-const rules = buildDocumentRules(SAMPLE_SETTINGS);
+const catalog = buildCatalog(SAMPLE_SETTINGS);
 
 describe('classifyDocument', () => {
   it.each(DOCUMENT_CASES)('reads %s', (_title, document, expected) => {
@@ -21,19 +22,21 @@ describe('classifyDocument', () => {
         name: document.name ?? 'scan.pdf',
         text: document.text,
       },
-      rules,
+      catalog,
     );
-    const folder = found?.rule.place({
-      date: found.date ?? '',
-      party: found.party,
-      period: found.period,
-      section: found.section,
-    });
+    const folder =
+      found &&
+      placeOf(found, {
+        date: found.date ?? '',
+        party: found.party,
+        period: found.period,
+        section: found.section,
+      });
 
     expect({
       ...found,
       folder,
-      rule: found?.rule.id,
+      rule: found?.form.id,
     }).toMatchObject(expected);
   });
 
@@ -46,7 +49,7 @@ describe('classifyDocument', () => {
           name: 'a.pdf',
           text: 'a photo',
         },
-        rules,
+        catalog,
       ),
     ).toBeUndefined();
   });
@@ -59,7 +62,7 @@ describe('classifyDocument', () => {
         name: 'pit.pdf',
         text: 'PIT-36 (33)',
       },
-      rules,
+      catalog,
     );
 
     expect(found?.notes).toEqual([
@@ -76,7 +79,7 @@ describe('classifyDocument', () => {
         name: 'x.pdf',
         text: 'Raport podatnika e-Urząd Skarbowy',
       },
-      rules,
+      catalog,
     );
 
     expect(found?.notes).toEqual([
@@ -86,7 +89,7 @@ describe('classifyDocument', () => {
   });
 
   it('knows no client documents when no client is set', () => {
-    const plain = buildDocumentRules(SETTINGS_WITHOUT_CLIENT).map(({ id }) => id);
+    const plain = buildCatalog(SETTINGS_WITHOUT_CLIENT).forms.map(({ form }) => form.id);
 
     expect(plain).not.toContain('CLIENT_INVOICE');
     expect(plain).not.toContain('CLIENT_CONTRACT_DOCS');

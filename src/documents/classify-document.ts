@@ -1,6 +1,7 @@
 import { joinSpacedDigits, normalizeText } from '../text/normalize-text.ts';
-import type { Classification, Condition, DocumentRule, Extraction } from './document-rule.ts';
-import { Confidence } from './document-rule.ts';
+import type { Catalog, KnownForm } from './catalog.ts';
+import type { Classification, Condition, Extraction } from './document-kind.ts';
+import { Confidence } from './document-kind.ts';
 import type { SourceDocument } from './source-document.ts';
 
 export const METADATA_DATE = 'date from file metadata';
@@ -12,8 +13,8 @@ const checkMeetsCondition = ({ all = [], any, none = [] }: Condition, text: stri
   (any === undefined || any.some((matcher) => matcher.test(text))) &&
   !none.some((matcher) => matcher.test(text));
 
-const checkRuleMatches = (rule: DocumentRule, document: Classified, text: string): boolean =>
-  rule.extensions.includes(document.ext) && checkMeetsCondition(rule.when, text);
+const checkIsForm = ({ form }: KnownForm, document: Classified, text: string): boolean =>
+  form.extensions.includes(document.ext) && checkMeetsCondition(form.when, text);
 
 function notesOf(found: Extraction, date: string | undefined): string[] {
   const notes: string[] = [];
@@ -27,17 +28,19 @@ function notesOf(found: Extraction, date: string | undefined): string[] {
   return notes;
 }
 
+// Why: the first form that matches a document wins, so a specific one stands before a general one.
 export function classifyDocument(
   document: Classified,
-  rules: readonly DocumentRule[],
+  { forms }: Catalog,
 ): Classification | undefined {
   const text = normalizeText(document.text);
-  const rule = rules.find((candidate) => checkRuleMatches(candidate, document, text));
-  if (!rule) {
+  const known = forms.find((candidate) => checkIsForm(candidate, document, text));
+  if (!known) {
     return undefined;
   }
+  const { form, kind } = known;
   const found =
-    rule.extract?.({
+    form.extract?.({
       ext: document.ext,
       isScan: document.isScan === true,
       name: document.name,
@@ -51,19 +54,20 @@ export function classifyDocument(
     currency: found.currency || (found.amount === undefined ? undefined : 'PLN'),
     data: found.data,
     date,
-    docType: found.docType || rule.docType,
+    docType: found.docType || kind.types[0],
     doubts: found.doubts ?? [],
+    form,
     group: undefined,
     isPeriodAssumed: found.isPeriodAssumed === true,
     key: found.key || undefined,
+    kind,
     notes: notesOf(found, date),
     number: found.number || undefined,
-    party: found.party || rule.party,
+    party: found.party || kind.party,
     period: found.period || undefined,
-    rule,
-    section: found.section,
+    section: found.section ?? kind.section,
     variant: found.variant || undefined,
   };
-  classification.group = rule.group?.(classification);
+  classification.group = form.group?.(classification);
   return classification;
 }

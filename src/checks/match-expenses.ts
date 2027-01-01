@@ -1,7 +1,11 @@
+import type { IndexRow } from '../archive/index-row.ts';
+import { Section } from '../archive/section.ts';
+import { checkHasVariant, Variant } from '../archive/variant.ts';
 import { monthOf } from '../calendar/month.ts';
-import { UNKNOWN_PARTY } from '../documents/document-rule.ts';
+import { checkCounts } from '../documents/accounting.ts';
+import type { Catalog } from '../documents/catalog.ts';
+import { Money, UNKNOWN_PARTY } from '../documents/document-kind.ts';
 import { roundToCents } from '../text/parse-money.ts';
-import type { IndexRow } from './index-row.ts';
 
 const CENT = 0.01;
 const DAY_MS = 86_400_000;
@@ -24,10 +28,8 @@ const NOTHING_SPENT: MonthExpenses = {
   total: 0,
 };
 
-const checkIsExpense = ({ folder }: IndexRow): boolean => folder.endsWith('/Expenses');
-
 // Why: a bank transfer of 0.01 that verifies an account buys nothing, so it has no invoice.
-const checkIsVerification = ({ fileName }: IndexRow): boolean => fileName.includes('_Verification');
+const checkIsVerification = (row: IndexRow): boolean => checkHasVariant(row, Variant.Verification);
 
 const sumOf = ({ amount }: IndexRow): number => Math.abs(amount ?? 0);
 
@@ -78,12 +80,17 @@ const describeRow = (row: IndexRow): string =>
 
 // Why: money leaves on the day of the payment, so an expense belongs to the month it was paid in;
 // one without a payment yet is reported in the month of its invoice.
-export function matchExpenses(rows: readonly IndexRow[]): (month: string) => MonthExpenses {
-  const expenses = rows
-    .filter(checkIsExpense)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.fileName.localeCompare(b.fileName));
-  const payments = expenses.filter(({ docType }) => docType === 'Payment');
-  const invoices = expenses.filter(({ docType }) => docType === 'Invoice');
+export function matchExpenses(
+  rows: readonly IndexRow[],
+  catalog: Catalog,
+): (month: string) => MonthExpenses {
+  const byDate = [
+    ...rows,
+  ].sort((a, b) => a.date.localeCompare(b.date) || a.fileName.localeCompare(b.fileName));
+  const counted = (money: Money): IndexRow[] =>
+    byDate.filter((row) => checkCounts(catalog.kindOf(row), money, Section.Expenses));
+  const payments = counted(Money.Paid);
+  const invoices = counted(Money.Due);
   const pairs = pairUp(payments, invoices);
   const byMonth = new Map<string, MonthExpenses>();
   const add = ({ date }: IndexRow, amount: number, issues: readonly string[]): void => {

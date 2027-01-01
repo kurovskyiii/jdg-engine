@@ -1,6 +1,6 @@
-import { EntryStatus } from '../planning/plan-entry.ts';
-import type { IndexColumn } from '../settings/archive-layout.ts';
-import { INDEX_COLUMNS, SheetName } from '../settings/archive-layout.ts';
+import type { IndexColumn } from '../archive/archive-layout.ts';
+import { INDEX_COLUMNS, SheetName } from '../archive/archive-layout.ts';
+import { EntryStatus } from '../archive/entry-status.ts';
 import { textOf } from './index-sheet.ts';
 import { Color, MONEY, styleHeader } from './sheet-table.ts';
 

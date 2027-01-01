@@ -1,7 +1,8 @@
-import type { DraFigures, Pit5Figures } from '../documents/figures.ts';
-import { checkIsDraFigures } from '../documents/figures.ts';
-import type { IndexRow } from './index-row.ts';
-import { checkIsCorrection } from './index-row.ts';
+import type { DraFigures, Pit5Figures } from '../archive/figures.ts';
+import { checkIsDraFigures } from '../archive/figures.ts';
+import type { IndexRow } from '../archive/index-row.ts';
+import { checkIsConfirmationOrCopy, checkIsCorrection } from '../archive/variant.ts';
+import { DocType } from '../documents/doc-type.ts';
 
 export interface DeclarationFigures {
   readonly dra: ReadonlyMap<string, DraFigures>;
@@ -30,12 +31,17 @@ export function readDeclarationFigures(rows: readonly IndexRow[]): DeclarationFi
   for (const row of rows) {
     const { data, docType, fileName, period } = row;
     const isXml = XML.test(fileName);
-    const isDraSource =
-      docType === 'DRA' && !checkIsCorrection(row) && (isXml || /_UPP\.zip$/i.test(fileName));
-    if (isDraSource && (!dra.has(period) || isXml) && data && checkIsDraFigures(data)) {
+    const isMain = isXml && !checkIsConfirmationOrCopy(row);
+    if (
+      docType === DocType.Dra &&
+      !checkIsCorrection(row) &&
+      data &&
+      checkIsDraFigures(data) &&
+      (!dra.has(period) || isMain)
+    ) {
       dra.set(period, data);
     }
-    if (docType === 'PIT-5') {
+    if (docType === DocType.Pit5) {
       setOrDelete(pit5, period, data && !checkIsDraFigures(data) ? data : undefined);
     }
   }

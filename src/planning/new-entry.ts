@@ -1,7 +1,7 @@
-import { Confidence } from '../documents/document-rule.ts';
+import { EntryStatus } from '../archive/entry-status.ts';
+import { Confidence } from '../documents/document-kind.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
 import type { WorkEntry } from './plan-entry.ts';
-import { EntryStatus } from './plan-entry.ts';
 
 export const newEntry = (document: SourceDocument): WorkEntry => ({
   amount: undefined,

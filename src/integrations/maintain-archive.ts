@@ -1,14 +1,15 @@
-import type { IndexRow } from '../checks/index-row.ts';
-import { checkIsCorrection } from '../checks/index-row.ts';
-import type { Figures } from '../documents/figures.ts';
-import { writeFigures } from '../documents/figures-json.ts';
-import { parseDraFigures } from '../documents/parse-dra-figures.ts';
-import { parsePit5Figures } from '../documents/parse-pit5-figures.ts';
+import { EntryStatus } from '../archive/entry-status.ts';
+import type { Figures } from '../archive/figures.ts';
+import { writeFigures } from '../archive/figures-json.ts';
+import type { IndexRow } from '../archive/index-row.ts';
+import { checkIsCorrection } from '../archive/variant.ts';
+import type { Catalog } from '../documents/catalog.ts';
+import type { DocumentKind } from '../documents/document-kind.ts';
 import { checkIsSameGroupName } from '../planning/check-is-same-group-name.ts';
 import type { Rename } from '../planning/plan-entry.ts';
-import { EntryStatus } from '../planning/plan-entry.ts';
 import { planTypeMoves } from '../planning/type-folders.ts';
 import type { Settings } from '../settings/settings.ts';
+import { normalizeText } from '../text/normalize-text.ts';
 import { listFiles, openFolder } from './drive-archive.ts';
 import {
   cellOf,
@@ -19,13 +20,10 @@ import {
   textOf,
   writeColumn,
 } from './index-sheet.ts';
-import { readZipEntry, recogniseText } from './read-document-text.ts';
+import { readDocumentText } from './read-document-text.ts';
 import { readFileStates } from './read-file-states.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
-
-const XML = /\.xml$/i;
-const UPP_ZIP = /_UPP\.zip$/i;
 
 // Why: a newcomer takes the name of an archived document, which becomes <base>_1 together with its
 // confirmations.
@@ -82,38 +80,24 @@ export function gatherCrowdedTypes(book: Book, settings: Settings): void {
   }
 }
 
-const checkNeedsFigures = (row: IndexRow): boolean =>
-  !row.data &&
-  (row.docType === 'PIT-5' ||
-    (row.docType === 'DRA' &&
-      !checkIsCorrection(row) &&
-      (XML.test(row.fileName) || UPP_ZIP.test(row.fileName))));
-
 // Why: a file Drive cannot read again has no figures, and the checks treat it as one without them.
-function readFiguresOf(row: IndexRow): Figures | undefined {
+function readFiguresOf({ figures }: DocumentKind, { fileId }: IndexRow): Figures | undefined {
   try {
-    const blob = DriveApp.getFileById(row.fileId).getBlob();
-    if (XML.test(row.fileName)) {
-      return parseDraFigures(blob.getDataAsString('UTF-8'));
-    }
-    if (UPP_ZIP.test(row.fileName)) {
-      const kedu = readZipEntry(blob, /kedu\.xml$/i);
-      return kedu === undefined ? undefined : parseDraFigures(kedu);
-    }
-    return row.docType === 'PIT-5' ? parsePit5Figures(recogniseText(blob, row.fileId)) : undefined;
+    return figures?.read(normalizeText(readDocumentText(DriveApp.getFileById(fileId))));
   } catch {
     return undefined;
   }
 }
 
 // Why: figures are read from Drive once and kept in the data column, since OCR is slow.
-export function withFigures(book: Book, rows: readonly IndexRow[]): IndexRow[] {
+export function withFigures(book: Book, settings: Settings, catalog: Catalog): IndexRow[] {
   const fresh = new Map<string, string>();
-  const completed = rows.map((row) => {
-    if (!checkNeedsFigures(row)) {
+  const completed = readIndexRows(book, settings).map((row) => {
+    const kind = catalog.kindOf(row);
+    if (row.data || !kind?.figures?.files.test(row.fileName) || checkIsCorrection(row)) {
       return row;
     }
-    const data = readFiguresOf(row);
+    const data = readFiguresOf(kind, row);
     if (data) {
       fresh.set(row.fileId, writeFigures(data));
     }

@@ -1,4 +1,4 @@
-import type { DocumentRule } from '../documents/document-rule.ts';
+import type { Catalog } from '../documents/catalog.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
 import { alignGroupDates } from './align-group-dates.ts';
 import { attachSecondaries } from './attach-secondaries.ts';
@@ -52,18 +52,18 @@ const toPlannedFile = (entry: WorkEntry): PlannedFile => ({
 });
 
 export interface Plan {
+  readonly catalog: Catalog;
   readonly documents: readonly SourceDocument[];
   readonly known: KnownArchive;
-  readonly rules: readonly DocumentRule[];
 }
 
 // Why: a batch is planned whole, so confirmations find their declarations, duplicates their
 // originals and names their numbers among the documents of the same batch.
-export function planBatch({ documents, rules, known }: Plan): PlannedFile[] {
+export function planBatch({ catalog, documents, known }: Plan): PlannedFile[] {
   const { entries, sidecars } = classifyEntries({
+    catalog,
     documents,
     knownHashes: known.hashes,
-    rules,
   });
   const found = entries.filter(checkIsFound);
   const groups = groupsOf(found);

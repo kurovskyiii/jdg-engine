@@ -1,7 +1,8 @@
-import { Confidence } from '../documents/document-rule.ts';
-import { FolderPath } from '../settings/archive-layout.ts';
+import { FolderPath } from '../archive/archive-layout.ts';
+import { EntryStatus } from '../archive/entry-status.ts';
+import { Confidence } from '../documents/document-kind.ts';
 import type { WorkEntry } from './plan-entry.ts';
-import { EntryStatus, SpecialRule } from './plan-entry.ts';
+import { SpecialRule } from './plan-entry.ts';
 
 export function unsortEntry(entry: WorkEntry, reason?: string): void {
   entry.rule = SpecialRule.Unsorted;

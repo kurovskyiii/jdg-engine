@@ -1,6 +1,6 @@
 import { METADATA_DATE } from './classify-document.ts';
-import type { Classification } from './document-rule.ts';
-import { Need, UNKNOWN_PARTY } from './document-rule.ts';
+import type { Classification } from './document-kind.ts';
+import { Need, UNKNOWN_PARTY } from './document-kind.ts';
 
 const MISSING: Readonly<Record<Need, (found: Classification) => string | undefined>> = {
   [Need.Amount]: ({ amount }) => (amount ? undefined : 'amount not read'),
@@ -12,5 +12,8 @@ const MISSING: Readonly<Record<Need, (found: Classification) => string | undefin
 
 export const findDoubts = (found: Classification): string[] => [
   ...found.doubts,
-  ...(found.rule.needs ?? []).flatMap((need) => MISSING[need](found) ?? []),
+  // Why: a confirmation takes its date, period and party from the document it confirms.
+  ...(found.form.isSecondary ? [] : (found.kind.needs ?? [])).flatMap(
+    (need) => MISSING[need](found) ?? [],
+  ),
 ];
