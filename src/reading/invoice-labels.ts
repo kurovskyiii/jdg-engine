@@ -22,7 +22,9 @@ const ISSUED: readonly RegExp[] = [
   '(?:Rechnungsdatum|Ausstellungsdatum)',
   '(?<!(?:due|delivery|payment|service|supply|order|ship) )Date',
 ].flatMap((label) => datesAfter(`${label}:? `));
-const ABOVE_LABEL = /(?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d) (?:e-Faktura )?Data wystawienia/i;
+// Why: the reader of Drive often gives a value before its label, with the hour and all.
+const ABOVE_LABEL =
+  /(?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)(?: \d\d:\d\d(?::\d\d)?)? (?:e-Faktura )?Data (?:wystawienia|faktury)/i;
 
 const DATE_LABEL = String.raw`Data (?!wystawienia)\p{L}+`;
 const LABEL_ROW = new RegExp(`(?:${DATE_LABEL} ){2,}|(?:${DATE_LABEL} ?){2,}$`, 'iu');

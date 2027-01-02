@@ -18,14 +18,18 @@ export interface Realignment {
 
 const extensionOf = (fileName: string): string => fileName.slice(stemOf(fileName).length);
 
-const checkIsVariant = (part: string): boolean =>
-  Object.values<string>(Variant).includes(part) || COPY_NUMBER.test(part);
+const checkIsVariant = (part: string): boolean => Object.values<string>(Variant).includes(part);
 
 // Why: a file keeps what follows its date, party and type, but the number of a purchase, which the
-// name no longer carries.
-function keptParts({ fileName }: IndexRow, section: Section): string[] {
+// name no longer carries, and the number of a copy once it shares its name with no one.
+function keptParts({ fileName }: IndexRow, section: Section, start: string): string[] {
   const rest = stemOf(fileName).split('_').slice(FIXED_PARTS);
-  return section === Section.Income ? rest : rest.filter(checkIsVariant);
+  const isSameStart = fileName.startsWith(start);
+  return rest.filter(
+    (part) =>
+      (COPY_NUMBER.test(part) && isSameStart) ||
+      (!COPY_NUMBER.test(part) && (section === Section.Income || checkIsVariant(part))),
+  );
 }
 
 function freeName(
@@ -59,11 +63,14 @@ export function alignNames(rows: readonly IndexRow[]): Realignment[] {
     ) {
       return [];
     }
-    const stem = [
+    const start = [
       row.date,
       row.party,
       row.docType,
-      ...keptParts(row, section),
+    ].join('_');
+    const stem = [
+      start,
+      ...keptParts(row, section, start),
     ].join('_');
     const folder = periodFolder({
       month: monthOf(row.date),

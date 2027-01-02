@@ -75,7 +75,7 @@ describe('a name that follows the Index', () => {
       namesOf(
         purchase({
           date: '2026-11-30',
-          fileName: '2026-12-22_Unknown_Invoice.pdf',
+          fileName: '2026-12-22_Unknown_Invoice_2.pdf',
         }),
       ),
     ).toEqual([

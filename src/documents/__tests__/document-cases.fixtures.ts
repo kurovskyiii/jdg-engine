@@ -819,6 +819,18 @@ const INVOICES: readonly Case[] = [
     },
   ],
   [
+    'an invoice whose values Drive reads before their labels',
+    {
+      ext: 'pdf',
+      text: 'FAKTURA Adres faktury: Jan KOWALSKI Suma Siedziba firmy: Flexispot GmbH, Köln Kwota całkowita 759,00 zł 26ABCD001234 Numer faktury 60000001 Numer zamówienia 2026-11-20 15:17:01 Data zamówienia 2026-11-21 14:47:20 Data dostawy 2026-11-23 14:47:21 Data faktury Opis Cena jednostkowa',
+    },
+    {
+      amount: 759,
+      date: '2026-11-23',
+      party: 'FlexiSpot',
+    },
+  ],
+  [
     'an invoice whose seller has no label before the address',
     {
       ext: 'pdf',
