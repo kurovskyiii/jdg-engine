@@ -4,7 +4,6 @@ import { FEBRUARY, rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
 import type { IndexRow } from '../../archive/index-row.ts';
 import { Section } from '../../archive/section.ts';
 import { Status } from '../../archive/status.ts';
-import { nextMonth, previousMonth } from '../../calendar/month.ts';
 import { BARE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import type { Adjustment } from '../../settings/parse-adjustments.ts';
 import type { MonthRecord } from '../month-record.ts';
@@ -202,6 +201,15 @@ describe('buildMonthRecords', () => {
       monthOf(
         [
           dra,
+          {
+            ...dra,
+            data: {
+              health: 720,
+              healthBase: 8000,
+              total: 820,
+            },
+            period: '2026-03',
+          },
           pit5('2026-01', 9000),
         ],
         '2026-03',
@@ -219,68 +227,76 @@ describe('buildMonthRecords', () => {
 
   it.each([
     {
-      health: 432.54,
-      of: 'the year in force',
-      period: '2026-04',
+      others: [],
       status: Status.Ok,
+      title: 'takes a base above the income for the minimum of its year',
     },
     {
-      health: 432.54,
-      of: 'the year before, which January still has',
-      period: '2027-01',
+      others: [
+        [
+          '2030-03',
+          4806,
+        ],
+        [
+          '2030-05',
+          9000,
+        ],
+      ],
       status: Status.Ok,
+      title: 'takes it for the minimum beside months with the same base or a higher one',
     },
     {
-      health: 432.54,
-      of: 'a year that is over',
-      period: '2027-04',
+      others: [
+        [
+          '2030-03',
+          4000,
+        ],
+      ],
       status: Status.Warn,
+      title: 'doubts it once a month of the same year was declared on less',
     },
     {
-      health: 999,
-      of: 'a year whose minimum is not known yet',
-      period: '2030-04',
+      others: [
+        [
+          '2030-01',
+          4000,
+        ],
+      ],
       status: Status.Ok,
+      title: 'knows that January still has the minimum of the year before',
     },
-    {
-      health: 999,
-      of: 'a year before the first known',
-      period: '2024-04',
-      status: Status.Ok,
-    },
-  ])(
-    'compares the health contribution above the income with the minimum of $of',
-    ({ health, period, status }) => {
-      const before = previousMonth(period);
-      const pit5 = (of: string, inc: number): IndexRow =>
-        rowOf({
-          data: {
-            cost: 0,
-            inc,
-            rev: inc,
-            soc: 0,
-          },
-          docType: 'PIT-5',
-          period: of,
-        });
-      const rows = [
-        rowOf({
-          data: {
-            health,
-            healthBase: 4806,
-            total: health,
-          },
-          docType: 'DRA',
-          fileName: 'x.xml',
-          period,
-        }),
-        pit5(previousMonth(before), 5000),
-        pit5(before, 6000),
-      ];
+  ] as const)('$title', ({ others, status }) => {
+    const declared = (period: string, healthBase: number): IndexRow =>
+      rowOf({
+        data: {
+          health: 1,
+          healthBase,
+          total: 1,
+        },
+        docType: 'DRA',
+        fileName: 'x.xml',
+        period,
+      });
+    const pit5 = (period: string, inc: number): IndexRow =>
+      rowOf({
+        data: {
+          cost: 0,
+          inc,
+          rev: inc,
+          soc: 0,
+        },
+        docType: 'PIT-5',
+        period,
+      });
+    const rows = [
+      declared('2030-04', 4806),
+      ...others.map(([period, base]) => declared(period, base)),
+      pit5('2030-02', 5000),
+      pit5('2030-03', 6000),
+    ];
 
-      expect(monthOf(rows, nextMonth(period)).statuses.health).toBe(status);
-    },
-  );
+    expect(monthOf(rows, '2030-05').statuses.health).toBe(status);
+  });
 
   it('prefers the declaration XML to its copy in the UPP zip, and the last PIT-5 of a period', () => {
     const rows = [
