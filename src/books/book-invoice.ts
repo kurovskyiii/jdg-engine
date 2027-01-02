@@ -40,7 +40,7 @@ function doubtsOf({ buyer, doubts = [], seller, sort }: Invoice, { nip }: Owner)
     ...doubts,
     ...(sort === InvoiceSort.Correction
       ? [
-          'it corrects an earlier invoice, compare the amounts by hand',
+          'its amount has to be the change, such as -200.00',
         ]
       : []),
     ...(isOfOthers

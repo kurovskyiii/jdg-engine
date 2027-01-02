@@ -1,4 +1,4 @@
-import { Status } from '../checks/status.ts';
+import { Status } from '../archive/status.ts';
 
 type Sheet = GoogleAppsScript.Spreadsheet.Sheet;
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;

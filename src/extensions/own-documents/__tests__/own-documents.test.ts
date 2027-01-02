@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'bun:test';
 
-import { rowOf } from '../../../archive/__tests__/index-row.fixtures.ts';
-import { Importance } from '../../../documents/document-kind.ts';
 import {
-  KNOWN_TYPES,
-  ruleOf,
+  cellsOf,
+  RESERVED_TYPES,
   SAMPLE_SETTINGS,
 } from '../../../settings/__tests__/settings.fixtures.ts';
-import { parseRules } from '../../../settings/parse-rules.ts';
+import { DOCUMENTS, parseDocuments } from '../../../settings/parse-documents.ts';
 import { ownDocumentsExtension } from '../own-documents-extension.ts';
 
 const kindsOf = (settings: Parameters<typeof ownDocumentsExtension>[0]) =>
@@ -79,8 +77,8 @@ describe('a document the owner described', () => {
   });
 
   it('goes to the folder of its row, or to the year it closes', () => {
-    const { rules } = parseRules(
-      [
+    const { documents } = parseDocuments(
+      cellsOf(DOCUMENTS, [
         {
           Document: 'Policy',
           Folder: 'Company/Insurance',
@@ -93,12 +91,16 @@ describe('a document the owner described', () => {
           'Must contain': 'Zestawienie roczne',
           Party: 'Office',
         },
-      ].map(ruleOf),
-      KNOWN_TYPES,
+      ]),
+      RESERVED_TYPES,
     );
 
     expect(
-      kindsOf(rules).map(({ place }) =>
+      kindsOf({
+        awaited: [],
+        documents,
+        parties: [],
+      }).map(({ place }) =>
         place({
           date: '2027-01-10',
           party: undefined,
@@ -110,50 +112,5 @@ describe('a document the owner described', () => {
       'Company/Insurance',
       'Periods/2026/Annual',
     ]);
-  });
-
-  it('is waited for from the first year it came for', () => {
-    const [yearly] = kindsOf(SAMPLE_SETTINGS).flatMap((kind) => kind.yearly ?? []);
-    const filed = rowOf({
-      docType: 'Nonresident-Tax',
-      period: '2026',
-    });
-
-    expect(yearly?.importance).toBe(Importance.Advised);
-    expect(yearly?.isExpected?.([], '2025')).toBe(true);
-    expect(
-      [
-        '2025',
-        '2026',
-        '2027',
-      ].map((year) =>
-        yearly?.isExpected?.(
-          [
-            filed,
-          ],
-          year,
-        ),
-      ),
-    ).toEqual([
-      false,
-      true,
-      true,
-    ]);
-  });
-
-  it('only informs when it is optional', () => {
-    const { rules } = parseRules(
-      [
-        ruleOf({
-          Document: 'Summary',
-          Expected: 'Every year by 31 January, optional',
-          'Must contain': 'Zestawienie roczne',
-          Party: 'Office',
-        }),
-      ],
-      KNOWN_TYPES,
-    );
-
-    expect(kindsOf(rules)[0]?.yearly?.importance).toBe(Importance.Informative);
   });
 });

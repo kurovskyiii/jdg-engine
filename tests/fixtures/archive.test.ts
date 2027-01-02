@@ -2,10 +2,11 @@
 // plan.csv records. After an intended change: JDG_RECORD=1.
 import { describe, expect, it } from 'bun:test';
 
-import { buildCatalog, knownTypes } from '../../src/catalog/build-catalog.ts';
+import { buildCatalog, typesWithMoney } from '../../src/catalog/build-catalog.ts';
 import { planBatch } from '../../src/planning/plan-batch.ts';
 import type { KnownArchive, KnownInvoice } from '../../src/planning/plan-entry.ts';
-import { parseRules, ruleRowsOf } from '../../src/settings/parse-rules.ts';
+import { parseDocuments } from '../../src/settings/parse-documents.ts';
+import { parseParties } from '../../src/settings/parse-parties.ts';
 import { parseSettings } from '../../src/settings/settings.ts';
 import type { CorpusFile } from '../support/archive-fixtures.ts';
 import {
@@ -30,13 +31,14 @@ const MONTHS = [
 
 describe('the real archive', () => {
   const settings = parseSettings(readEnv('jdg.env'));
-  const { rules } = parseRules(
-    ruleRowsOf(readJsonFixture<string[][]>('rules.json')),
-    knownTypes(settings),
-  );
+  const book = readJsonFixture<Readonly<Record<'Documents' | 'Parties', string[][]>>>('book.json');
+  const { documents } = parseDocuments(book.Documents, typesWithMoney(settings));
+  const { parties } = parseParties(book.Parties);
   const catalog = buildCatalog({
     ...settings,
-    ...rules,
+    awaited: [],
+    documents,
+    parties,
   });
   const corpus = readJsonFixture<CorpusFile[]>('corpus.json');
   const expected = readCsv(readFixture('plan.csv'));

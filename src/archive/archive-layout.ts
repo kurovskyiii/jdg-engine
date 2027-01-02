@@ -5,6 +5,7 @@ export enum SheetName {
   Summary = 'Summary',
   Adjustments = 'Adjustments',
   Documents = 'Documents',
+  Parties = 'Parties',
 }
 
 export enum FolderPath {

@@ -1,5 +1,6 @@
-import type { RuleRow } from '../parse-rules.ts';
-import { parseRules, RULE_COLUMNS, RULE_HINTS } from '../parse-rules.ts';
+import type { OwnerTable } from '../owner-table.ts';
+import { DOCUMENTS, parseDocuments } from '../parse-documents.ts';
+import { PARTIES, parseParties } from '../parse-parties.ts';
 import type { Profile } from '../rules.ts';
 import { NO_RULES } from '../rules.ts';
 import type { Environment } from '../settings.ts';
@@ -33,39 +34,41 @@ export const SAMPLE_ENTRIES: readonly (readonly [
 export const SAMPLE_ENVIRONMENT: Readonly<Record<string, string>> =
   Object.fromEntries(SAMPLE_ENTRIES);
 
-export const ruleOf = (cells: Partial<RuleRow>): RuleRow => ({
-  Document: '',
-  Expected: '',
-  Folder: '',
-  'Must contain': '',
-  'Number after': '',
-  Party: '',
-  'Written as': '',
-  ...cells,
-});
+type Cells<TColumn extends string> = Partial<Record<TColumn, string>>;
 
-export const SAMPLE_RULES: readonly RuleRow[] = [
+// Why: the cells of a sheet as the engine leaves it: the header, the hints and the rows of the owner.
+export const cellsOf = <TColumn extends string>(
+  { columns, hints }: OwnerTable<TColumn>,
+  rows: readonly Cells<TColumn>[],
+): string[][] => [
+  [
+    ...columns,
+  ],
+  columns.map((column) => hints[column]),
+  ...rows.map((row) => columns.map((column) => row[column] ?? '')),
+];
+
+export const SAMPLE_PARTY_CELLS = cellsOf(PARTIES, [
   {
-    Document: 'Invoice',
-    Expected: 'Every month by 20',
+    'Invoice expected': 'Every month by 20',
     Party: 'Acme',
     'Written as': 'Acme Ltd',
   },
   {
-    Document: 'Contract',
     Party: 'Office',
     'Written as': 'Virtual Office',
   },
   {
-    Document: 'Invoice',
     Party: 'InFakt',
     'Written as': 'INFAKT Sp. z o.o.',
   },
   {
-    Document: 'Invoice',
     Party: 'FlexiSpot',
     'Written as': 'Flexispot',
   },
+]);
+
+export const SAMPLE_DOCUMENT_CELLS = cellsOf(DOCUMENTS, [
   {
     Document: 'Addendum',
     'Must contain': '7/2025',
@@ -101,32 +104,24 @@ export const SAMPLE_RULES: readonly RuleRow[] = [
     'Must contain': 'CERTIFICATE + tax withheld from a non-resident',
     Party: 'Tax-Abroad',
   },
-].map(ruleOf);
+]);
 
-// Why: the cells of the sheet, for a test that runs the whole engine.
-export const SAMPLE_RULE_CELLS: readonly (readonly string[])[] = [
-  RULE_COLUMNS,
-  RULE_COLUMNS.map((column) => RULE_HINTS[column]),
-  ...SAMPLE_RULES.map((rule) =>
-    RULE_COLUMNS.map((column) => (column === 'Status' ? '' : rule[column])),
-  ),
-];
+export const RESERVED_TYPES: ReadonlySet<string> = new Set([
+  'Invoice',
+  'Payment',
+]);
 
-export const KNOWN_TYPES = {
-  all: new Set([
-    'Contract',
-    'Invoice',
-    'Payment',
-  ]),
-  withMoney: new Set([
-    'Invoice',
-    'Payment',
-  ]),
-};
+const PARTIES_OF_OWNER = parseParties(SAMPLE_PARTY_CELLS);
+const DOCUMENTS_OF_OWNER = parseDocuments(SAMPLE_DOCUMENT_CELLS, RESERVED_TYPES);
 
 export const SAMPLE_SETTINGS: Profile = {
   ...parseSettings(SAMPLE_ENVIRONMENT),
-  ...parseRules(SAMPLE_RULES, KNOWN_TYPES).rules,
+  awaited: [
+    ...PARTIES_OF_OWNER.awaited,
+    ...DOCUMENTS_OF_OWNER.awaited,
+  ],
+  documents: DOCUMENTS_OF_OWNER.documents,
+  parties: PARTIES_OF_OWNER.parties,
 };
 
 // Why: an owner who described nothing, for whom everything has to work as well.

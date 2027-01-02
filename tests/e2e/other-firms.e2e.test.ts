@@ -37,7 +37,7 @@ const FIRMS: readonly Firm[] = [
     ],
     surname: 'Lis',
     tells: [
-      'no payment for the invoice Red-Roof 1500.00 (2026-12-10)',
+      'no payment for Red-Roof 1500.00 (2026-12-10)',
     ],
     title: 'a designer with two clients, one of whom has not paid',
   },
@@ -76,7 +76,7 @@ const FIRMS: readonly Firm[] = [
     ],
     surname: 'Sowa',
     tells: [
-      'no payment for the expense Corner-Shop 120.00 (2026-12-29)',
+      'no payment for Corner-Shop 120.00 (2026-12-29)',
     ],
     title: 'a firm that sold nothing and has not shown how it paid',
   },

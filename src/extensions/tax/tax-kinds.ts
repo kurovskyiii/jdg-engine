@@ -8,6 +8,7 @@ import type { DocumentKind } from '../../documents/document-kind.ts';
 import { Importance, Money, Need } from '../../documents/document-kind.ts';
 import { placeInFolder, placeInPeriod, placeInYear } from '../../documents/placement.ts';
 import { findLetterDate } from '../../reading/letter-date.ts';
+import { Every } from '../../settings/rules.ts';
 import { parseMoney } from '../../text/parse-money.ts';
 import { parsePit5Figures } from './parse-pit5-figures.ts';
 import { taxReturnKinds } from './tax-return-kinds.ts';
@@ -89,11 +90,16 @@ export const taxKinds: readonly DocumentKind[] = [
     types: [
       DocType.Kpir,
     ],
-    yearly: {
-      due: '01-21',
-      importance: Importance.Required,
-      label: 'KPiR',
-    },
+    expected: [
+      {
+        deadline: {
+          monthDay: '01-20',
+        },
+        every: Every.Year,
+        importance: Importance.Required,
+        label: 'KPiR',
+      },
+    ],
   },
   {
     forms: [

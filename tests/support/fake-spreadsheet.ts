@@ -40,6 +40,10 @@ export class FakeSpreadsheet {
     ];
   }
 
+  getSpreadsheetTimeZone(): string {
+    return this.timeZone;
+  }
+
   getUrl(): string {
     return `https://sheets/${this.id}`;
   }

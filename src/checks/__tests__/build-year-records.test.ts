@@ -2,13 +2,19 @@ import { describe, expect, it } from 'bun:test';
 
 import { rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
 import type { IndexRow } from '../../archive/index-row.ts';
+import { Status } from '../../archive/status.ts';
 import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
 import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import type { YearRecord } from '../build-year-records.ts';
 import { buildYearRecords } from '../build-year-records.ts';
 import type { MonthRecord } from '../month-record.ts';
-import { Status } from '../status.ts';
 import { monthRecordOf } from './month-record.fixtures.ts';
+
+const FIRM = {
+  awaited: SAMPLE_SETTINGS.awaited,
+  catalog: SAMPLE_CATALOG,
+  firstMonth: SAMPLE_SETTINGS.firstMonth,
+};
 
 const monthsWith = (status: Status | undefined): MonthRecord[] =>
   status === undefined
@@ -33,6 +39,7 @@ const DOCUMENTS: readonly IndexRow[] = [
   }),
   rowOf({
     docType: 'Nonresident-Tax',
+    party: 'Tax-Abroad',
     period: '2026',
   }),
   rowOf({
@@ -51,10 +58,9 @@ const year2026 = (
   monthRecords = monthsWith(Status.Ok),
 ): YearRecord | undefined =>
   buildYearRecords({
-    catalog: SAMPLE_CATALOG,
+    ...FIRM,
     monthRecords,
     rows,
-    settings: SAMPLE_SETTINGS,
     today,
   }).find(({ year }) => year === '2026');
 
@@ -70,7 +76,7 @@ describe('buildYearRecords', () => {
   it('finds nothing due during the year', () => {
     const year = year2026([], '2026-12-22');
 
-    expect(year?.statuses.status).toBe(Status.NotApplicable);
+    expect(year?.statuses.status).toBe(Status.Pending);
     expect(year?.issues).toEqual([]);
   });
 
@@ -81,7 +87,7 @@ describe('buildYearRecords', () => {
     );
 
     expect(early?.pending).toEqual([
-      'PIT-36 from 2027-05-01',
+      'PIT-36 by 2027-04-30',
     ]);
     expect(year2026(DOCUMENTS, '2027-06-01')?.pending).toEqual([]);
   });
@@ -107,14 +113,25 @@ describe('buildYearRecords', () => {
     const later = DOCUMENTS.filter(({ docType }) => docType !== 'Nonresident-Tax').concat(
       rowOf({
         docType: 'Nonresident-Tax',
+        party: 'Tax-Abroad',
         period: '2027',
       }),
     );
 
-    expect(year2026(later, '2027-06-01')?.documents).toContainEqual({
-      label: 'Nonresident-Tax (Tax-Abroad)',
-      status: Status.NotApplicable,
-    });
+    expect(year2026(later, '2027-06-01')?.documents.map(({ label }) => label)).toEqual([
+      'KPiR',
+      'PIT-36',
+      'DRA for April (annual health settlement)',
+    ]);
+  });
+
+  it('waits for a certificate that never came from the year closed last', () => {
+    const never = DOCUMENTS.filter(({ docType }) => docType !== 'Nonresident-Tax');
+
+    expect(year2026(never, '2027-04-01')?.pending).toContain(
+      'Nonresident-Tax (Tax-Abroad) by 2027-04-01',
+    );
+    expect(year2026(never, '2028-01-02')?.issues).toEqual([]);
   });
 
   it('counts the months that are not OK', () => {
@@ -131,10 +148,9 @@ describe('buildYearRecords', () => {
 
   it('starts the first year at the first month', () => {
     const [first] = buildYearRecords({
-      catalog: SAMPLE_CATALOG,
+      ...FIRM,
       monthRecords: [],
       rows: [],
-      settings: SAMPLE_SETTINGS,
       today: '2026-02-01',
     });
 

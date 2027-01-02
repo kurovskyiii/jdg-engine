@@ -1,7 +1,4 @@
-import type { Counterparty } from '../settings/rules.ts';
+import type { Party } from '../settings/rules.ts';
 
-export const findCounterparty = (
-  counterparties: readonly Counterparty[],
-  text: string,
-): string | undefined =>
-  counterparties.find(({ names }) => names.some((name) => name.test(text)))?.party;
+export const findCounterparty = (parties: readonly Party[], text: string): string | undefined =>
+  parties.find(({ writtenAs }) => writtenAs.some((name) => name.test(text)))?.name;

@@ -2,9 +2,8 @@ import { ArchiveRoot } from '../archive/archive-layout.ts';
 import { Section } from '../archive/section.ts';
 import { DocType } from '../documents/doc-type.ts';
 import type { DocumentKind } from '../documents/document-kind.ts';
-import { Importance, Money, Need } from '../documents/document-kind.ts';
+import { Money, Need } from '../documents/document-kind.ts';
 import { placeBySection, placeInFolder } from '../documents/placement.ts';
-import { DUE_DAY } from './due-day.ts';
 
 const PAYMENT = {
   forms: [],
@@ -14,11 +13,6 @@ const PAYMENT = {
   ],
   place: placeBySection,
 } as const satisfies Partial<DocumentKind>;
-
-const EVERY_MONTH = {
-  dueDay: DUE_DAY,
-  importance: Importance.Required,
-} as const;
 
 const countedIn = (
   ledger: Section,
@@ -35,7 +29,6 @@ export const paymentKinds: readonly DocumentKind[] = [
   {
     ...PAYMENT,
     ...countedIn(Section.Zus, Money.Paid),
-    monthly: EVERY_MONTH,
     types: [
       DocType.Payment,
     ],
@@ -43,7 +36,6 @@ export const paymentKinds: readonly DocumentKind[] = [
   {
     ...PAYMENT,
     ...countedIn(Section.Pit, Money.Paid),
-    monthly: EVERY_MONTH,
     types: [
       DocType.PitPayment,
     ],

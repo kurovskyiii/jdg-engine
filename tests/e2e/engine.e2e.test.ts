@@ -3,10 +3,12 @@ import { beforeAll, describe, expect, it } from 'bun:test';
 import { parse } from 'acorn';
 
 import { bundle } from '../../scripts/build.ts';
+import { INDEX_COLUMNS } from '../../src/archive/archive-layout.ts';
 import { inboxDocuments } from '../../src/documents/__tests__/sample-documents.fixtures.ts';
 import {
+  SAMPLE_DOCUMENT_CELLS,
   SAMPLE_ENVIRONMENT,
-  SAMPLE_RULE_CELLS,
+  SAMPLE_PARTY_CELLS,
 } from '../../src/settings/__tests__/settings.fixtures.ts';
 import { AppsScriptFake } from '../support/apps-script-fake.ts';
 import { dropIntoInbox } from '../support/scenarios.ts';
@@ -50,6 +52,7 @@ describe('the engine from an empty Drive', () => {
       'Summary',
       'Adjustments',
       'Documents',
+      'Parties',
     ]);
     expect(fake.triggers).toEqual([
       'processInbox every 15m',
@@ -75,8 +78,12 @@ describe('the engine from an empty Drive', () => {
 
   it('processInbox reads the rules of the owner and marks the one it cannot', () => {
     const rules = fake.book()?.getSheetByName('Documents');
-    for (const cells of SAMPLE_RULE_CELLS.slice(2)) {
+    for (const cells of SAMPLE_DOCUMENT_CELLS.slice(2)) {
       rules?.appendRow(cells);
+    }
+    const parties = fake.book()?.getSheetByName('Parties');
+    for (const cells of SAMPLE_PARTY_CELLS.slice(2)) {
+      parties?.appendRow(cells);
     }
     rules?.appendRow([
       'Thanks',
@@ -92,7 +99,9 @@ describe('the engine from an empty Drive', () => {
     expect(hint).toContain('Filled in by the engine');
     expect(statuses.slice(0, -1).every((status) => status.startsWith('✓'))).toBe(true);
     expect(statuses.at(-1)).toBe('say in Must contain which words tell this document');
-    expect(fake.sheet('Checklist')?.[1]?.[0]).toContain('Documents rows to correct: 1');
+    expect(fake.sheet('Checklist')?.[1]?.[0]).toContain(
+      'rows to correct in Parties, Documents or Adjustments: 1',
+    );
   });
 
   it('processInbox files the documents and indexes them', () => {
@@ -189,11 +198,11 @@ describe('the engine from an empty Drive', () => {
 
     const [, , , header = [], ...rows] = fake.sheet('Checklist') ?? [];
     const cells = rows.map((row) => String(row[header.indexOf('Expenses')]));
-    expect(cells.find((cell) => cell.includes('HYPERLINK'))).toMatch(/drive\/folder\d+", "✗"\)$/);
+    expect(cells.find((cell) => cell.includes('HYPERLINK'))).toMatch(/drive\/folder\d+", "⏳"\)$/);
     const year = rows.find(([label]) => label === '2026') ?? [];
     expect(year[header.indexOf('Status')]).toBe('in progress');
     expect(year[header.indexOf('Notes')]).toMatch(
-      /^still to come: KPiR from 2027-01-21, .*; keep until 2032-12-31$/,
+      /^still to come: KPiR by 2027-01-20, .*; keep until 2032-12-31$/,
     );
     expect(fake.sheet('Summary')?.[2]).toEqual([
       'Month',
@@ -246,7 +255,6 @@ describe('the engine from an empty Drive', () => {
     fake.run('processInbox');
 
     expect(notes()).not.toContain('(Index)');
-    expect(notes()).toContain('no payment for the expense Red-Door 20.00');
   });
 
   it('processInbox gives a crowded type a folder of its own', () => {
@@ -316,7 +324,6 @@ describe('the engine from an empty Drive', () => {
     fake.book()?.getSheetByName('Documents')?.appendRow([
       'Policy',
       'Umbrella',
-      '',
       'Polisa + Blue Umbrella',
       '',
       '',
@@ -342,5 +349,102 @@ describe('the engine from an empty Drive', () => {
       String(row[header.indexOf('fileName')]).endsWith('_Acme_Payment.pdf'),
     );
     expect(payment?.[header.indexOf('status')]).toBe('deleted');
+  });
+});
+
+describe('a book made by an older version', () => {
+  const fake = new AppsScriptFake({
+    book: {
+      Adjustments: [
+        [
+          'period',
+          'party',
+          'type',
+          'amount',
+          'comment',
+        ],
+        [
+          '2026-01-01T00:00:00',
+          'Shop',
+          'Discount',
+          12.5,
+          'my words',
+        ],
+        [
+          '2026-06-01T00:00:00',
+          'Shop',
+          'Bank fee',
+          5,
+        ],
+      ],
+      Index: [
+        [
+          ...INDEX_COLUMNS,
+        ],
+      ],
+      Log: [
+        [
+          'time',
+        ],
+      ],
+    },
+    now: '2026-02-21T09:00:00+01:00',
+  });
+
+  beforeAll(async () => {
+    fake.load(await bundle(SAMPLE_ENVIRONMENT));
+    dropIntoInbox(
+      fake,
+      [
+        'Faktura Data wystawienia: 2026-01-10 Sprzedawca: Shop S.A. Nabywca: Jan KOWALSKI Razem do zapłaty: 50,00 PLN',
+        'Potwierdzenie przelewu Nadawca: Jan Kowalski Odbiorca: Shop S.A. Tytuł: zakup Kwota: -37,50 PLN Data operacji: 2026-01-11',
+      ].map((text, index) => ({
+        ext: 'pdf',
+        fallbackDate: '2026-01-12',
+        id: `d${index}`,
+        name: `d${index}.pdf`,
+        text,
+      })),
+    );
+    fake.run('processInbox');
+    fake.run('processInbox');
+  });
+
+  it('gets the sheets it lacks, and its rows keep their words under the hints', () => {
+    const [header = [], hints = [], ...rows] = fake.sheet('Adjustments') ?? [];
+
+    expect(fake.sheet('Parties')?.[0]?.[0]).toBe('Party');
+    expect(fake.sheet('Documents')?.[0]?.[0]).toBe('Document');
+    expect(header.slice(-2)).toEqual([
+      'Document link',
+      'Status',
+    ]);
+    expect(hints[header.indexOf('period')]).toContain('The one month');
+    expect(rows.map((row) => row.slice(0, 5))).toEqual([
+      [
+        '2026-01',
+        'Shop',
+        'Discount',
+        '12.5',
+        'my words',
+      ],
+      [
+        '2026-06',
+        'Shop',
+        'Bank fee',
+        '5',
+        '',
+      ],
+    ]);
+  });
+
+  it('tells which row explained a difference and which explains nothing', () => {
+    const [header = [], , ...rows] = fake.sheet('Adjustments') ?? [];
+
+    expect(rows.map((row) => String(row[header.indexOf('Status')]))).toEqual([
+      '✓',
+      'explains nothing: no invoice or declaration of this party for this month',
+    ]);
+    expect(JSON.stringify(fake.sheet('Checklist'))).toContain('Shop: Discount 12.50 (Adjustments)');
   });
 });

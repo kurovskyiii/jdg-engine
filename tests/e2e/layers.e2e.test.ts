@@ -16,6 +16,7 @@ const LAYERS = [
   'books',
   'extensions',
   'catalog',
+  'ledger',
   'planning',
   'checks',
   'integrations',

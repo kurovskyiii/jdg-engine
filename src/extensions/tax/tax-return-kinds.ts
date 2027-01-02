@@ -10,6 +10,7 @@ import type {
 } from '../../documents/document-kind.ts';
 import { Importance, Need } from '../../documents/document-kind.ts';
 import { placeInYear } from '../../documents/placement.ts';
+import { Every } from '../../settings/rules.ts';
 
 // Why: the form prints each digit of the year in its own box, "2 0 2 6", while the XML and some
 // programs write it whole; longer runs of boxed digits are a NIP or a PESEL.
@@ -95,11 +96,16 @@ export const taxReturnKinds: readonly DocumentKind[] = [
     types: [
       DocType.Pit36,
     ],
-    yearly: {
-      due: '05-01',
-      importance: Importance.Required,
-      label: 'PIT-36',
-    },
+    expected: [
+      {
+        deadline: {
+          monthDay: '04-30',
+        },
+        every: Every.Year,
+        importance: Importance.Required,
+        label: 'PIT-36',
+      },
+    ],
   },
   {
     forms: [

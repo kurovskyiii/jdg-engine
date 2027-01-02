@@ -5,9 +5,8 @@ import { nextMonth, previousMonth } from '../calendar/month.ts';
 import { checkCounts } from '../documents/accounting.ts';
 import type { DocumentKind } from '../documents/document-kind.ts';
 import { Money } from '../documents/document-kind.ts';
+import { isSameMoney } from '../text/parse-money.ts';
 import type { FoundEntry, KnownArchive, KnownDeclaration } from './plan-entry.ts';
-
-const CENT = 0.01;
 
 interface PeriodDocument {
   readonly amount: number | undefined;
@@ -89,7 +88,7 @@ export function matchDeclarations(
               (declaration) =>
                 declaration.ledger === ledger &&
                 declaration.period === candidate &&
-                Math.abs(declaration.amount - Math.abs(amount)) < CENT,
+                isSameMoney(declaration.amount, Math.abs(amount)),
             ),
         ) ?? usual;
       if (period !== usual) {

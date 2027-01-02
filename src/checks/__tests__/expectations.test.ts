@@ -2,15 +2,16 @@ import { describe, expect, it } from 'bun:test';
 
 import { FEBRUARY, rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
 import type { IndexRow } from '../../archive/index-row.ts';
-import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
-import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
-import type { MonthlyWait } from '../../settings/rules.ts';
-import { paperTypes } from '../awaited-documents.ts';
-import { buildMonthRecords } from '../build-month-records.ts';
-import { Status } from '../status.ts';
+import { Status } from '../../archive/status.ts';
+import { MONTH_CLOSES } from '../../calendar/deadline.ts';
+import type { Wait } from '../../settings/rules.ts';
+import { Every } from '../../settings/rules.ts';
+import type { MonthRecord } from '../month-record.ts';
+import { judgedMonth } from './month-record.fixtures.ts';
 
-const ACT: MonthlyWait = {
-  day: undefined,
+const ACT: Wait = {
+  deadline: MONTH_CLOSES,
+  every: Every.Month,
   isOptional: false,
   party: 'Acme',
   type: 'Act',
@@ -25,20 +26,15 @@ const withoutAct = [
   ...FEBRUARY.filter(({ docType }) => !docType.startsWith(ACT.type)),
 ];
 
-const february = (awaited: readonly MonthlyWait[], today: string, rows: readonly IndexRow[]) =>
-  buildMonthRecords({
-    adjustments: [],
-    catalog: SAMPLE_CATALOG,
-    months: [
-      '2026-02',
-    ],
-    rows,
-    settings: {
-      ...SAMPLE_SETTINGS,
-      awaited,
-    },
+const february = (
+  awaited: readonly Wait[],
+  today: string,
+  rows: readonly IndexRow[],
+): MonthRecord =>
+  judgedMonth('2026-02', rows, {
+    awaited,
     today,
-  })[0];
+  });
 
 describe('what the owner waits for every month', () => {
   it('warns once it is late', () => {
@@ -46,10 +42,10 @@ describe('what the owner waits for every month', () => {
       ACT,
     ];
 
-    expect(february(waiting, '2026-03-20', withoutAct)?.statuses.status).toBe(Status.Pending);
+    expect(february(waiting, '2026-03-20', withoutAct).statuses.status).toBe(Status.Pending);
     const late = february(waiting, '2026-03-21', withoutAct);
-    expect(late?.statuses.status).toBe(Status.Warn);
-    expect(late?.issues).toContain('no Act (Acme)');
+    expect(late.statuses.status).toBe(Status.Warn);
+    expect(late.issues).toContain('no Act (Acme)');
   });
 
   it('is shown but touches no month when it is optional', () => {
@@ -64,8 +60,8 @@ describe('what the owner waits for every month', () => {
       withoutAct,
     );
 
-    expect(late?.statuses).toMatchObject({
-      papers: Status.Bad,
+    expect(late.statuses).toMatchObject({
+      papers: Status.Warn,
       status: Status.Ok,
     });
   });
@@ -87,13 +83,38 @@ describe('what the owner waits for every month', () => {
           ...withoutAct.slice(1),
           march,
         ],
-      )?.statuses.papers,
+      ).statuses.papers,
     ).toBe(Status.NotApplicable);
   });
 
-  it('has a column of its own unless it is an invoice', () => {
-    expect(paperTypes(SAMPLE_SETTINGS.awaited)).toEqual([
-      'Act',
+  it('may be an invoice of a shop, which is missed among the expenses', () => {
+    const bill = (date: string): IndexRow =>
+      rowOf({
+        amount: 50,
+        date,
+        docType: 'Invoice',
+        folder: `Periods/${date.slice(0, 7).replace('-', '/')}/Expenses`,
+        party: 'Shop',
+      });
+    const waiting = [
+      {
+        ...ACT,
+        party: 'Shop',
+        type: 'Invoice',
+      },
+    ];
+    const late = february(waiting, '2026-03-21', [
+      ...FEBRUARY,
+      bill('2026-01-10'),
     ]);
+
+    expect(late.issues).toEqual([
+      'no Invoice (Shop)',
+    ]);
+    expect(late.statuses).toMatchObject({
+      expenses: Status.Warn,
+      invoice: Status.Ok,
+      papers: Status.NotApplicable,
+    });
   });
 });

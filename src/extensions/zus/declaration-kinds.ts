@@ -1,12 +1,13 @@
 import { Section } from '../../archive/section.ts';
 import { Variant } from '../../archive/variant.ts';
-import { DUE_DAY } from '../../books/due-day.ts';
+import { MONTH_CLOSES } from '../../calendar/deadline.ts';
 import { DatePattern, findDate } from '../../calendar/iso-date.ts';
 import { DocType } from '../../documents/doc-type.ts';
 import type { DocumentForm, DocumentKind } from '../../documents/document-kind.ts';
 import { Importance, Money, Need } from '../../documents/document-kind.ts';
 import { draGroup } from '../../documents/group-key.ts';
 import { placeInPeriod } from '../../documents/placement.ts';
+import { Every } from '../../settings/rules.ts';
 import { DRA_TOTAL, parseDraFigures } from './parse-dra-figures.ts';
 
 const ORIGINAL = '01';
@@ -113,6 +114,25 @@ export const zusDeclarationKinds: readonly DocumentKind[] = [
       ledger: Section.Zus,
       money: Money.Due,
     },
+    expected: [
+      {
+        confirmedBy: Variant.Upp,
+        deadline: MONTH_CLOSES,
+        every: Every.Month,
+        importance: Importance.Required,
+        label: 'DRA',
+      },
+      // Why: the DRA for April settles the health contributions of the whole year before.
+      {
+        deadline: {
+          monthDay: '05-20',
+        },
+        every: Every.Year,
+        importance: Importance.Required,
+        label: 'DRA for April (annual health settlement)',
+        periodOf: (year) => `${Number(year) + 1}-04`,
+      },
+    ],
     figures: {
       files: /(?<!_UPP)\.xml$|_UPP\.zip$/i,
       read: parseDraFigures,
@@ -122,10 +142,6 @@ export const zusDeclarationKinds: readonly DocumentKind[] = [
       keduXml,
       printout,
     ],
-    monthly: {
-      dueDay: DUE_DAY,
-      importance: Importance.Required,
-    },
     needs: [
       Need.Period,
     ],
@@ -135,11 +151,5 @@ export const zusDeclarationKinds: readonly DocumentKind[] = [
     types: [
       DocType.Dra,
     ],
-    yearly: {
-      due: '05-21',
-      importance: Importance.Required,
-      label: 'DRA for April (annual health settlement)',
-      periodOf: (year) => `${Number(year) + 1}-04`,
-    },
   },
 ];

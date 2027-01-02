@@ -47,13 +47,22 @@ export const invoiceKinds: readonly DocumentKind[] = [
       DocType.Invoice,
     ],
   },
-  // Why: a correction changes an invoice already booked, by an amount a person has to compare.
-  {
-    ...INVOICE,
-    types: [
-      DocType.InvoiceCorrection,
-    ],
-  },
+  ...[
+    Section.Income,
+    Section.Expenses,
+  ].map(
+    (ledger): DocumentKind => ({
+      ...INVOICE,
+      accounting: {
+        ledger,
+        money: Money.Corrected,
+      },
+      section: ledger,
+      types: [
+        DocType.InvoiceCorrection,
+      ],
+    }),
+  ),
   {
     ...QUOTED,
     types: [

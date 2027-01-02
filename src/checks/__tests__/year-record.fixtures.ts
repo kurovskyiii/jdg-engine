@@ -1,5 +1,5 @@
+import { Status } from '../../archive/status.ts';
 import type { YearRecord } from '../build-year-records.ts';
-import { Status } from '../status.ts';
 
 export const yearRecordOf = (year: string, issues: readonly string[]): YearRecord => ({
   documents: [],

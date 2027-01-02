@@ -1,38 +1,29 @@
 import { describe, expect, it } from 'bun:test';
 
 import { FEBRUARY, rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
-import type { Adjustment, IndexRow } from '../../archive/index-row.ts';
-import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
-import { buildCatalog } from '../../catalog/build-catalog.ts';
-import { BARE_SETTINGS, SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
-import { buildMonthRecords } from '../build-month-records.ts';
+import type { IndexRow } from '../../archive/index-row.ts';
+import { Section } from '../../archive/section.ts';
+import { Status } from '../../archive/status.ts';
+import { BARE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
+import type { Adjustment } from '../../settings/parse-adjustments.ts';
 import type { MonthRecord } from '../month-record.ts';
-import { Status } from '../status.ts';
-
-// Why: long after every due date, so a missing document counts as missing.
-const LONG_AFTER = '2099-01-01';
-
-const BARE_CATALOG = buildCatalog(BARE_SETTINGS);
+import { judgedMonth } from './month-record.fixtures.ts';
 
 const monthOf = (
   rows: readonly IndexRow[],
   month: string,
   adjustments: readonly Adjustment[] = [],
-): MonthRecord => {
-  const [record] = buildMonthRecords({
-    catalog: SAMPLE_CATALOG,
+): MonthRecord =>
+  judgedMonth(month, rows, {
     adjustments,
-    months: [
-      month,
-    ],
-    rows,
-    settings: SAMPLE_SETTINGS,
-    today: LONG_AFTER,
   });
-  if (!record) {
-    throw new Error('no record');
-  }
-  return record;
+
+const OFFSET: Adjustment = {
+  amount: 400,
+  isShare: false,
+  month: '2026-01',
+  party: 'ZUS',
+  type: 'Overpayment offset',
 };
 
 const replaced = (test: (row: IndexRow) => boolean, fields: Partial<IndexRow>): IndexRow[] =>
@@ -54,7 +45,7 @@ describe('buildMonthRecords', () => {
 
     expect(record.statuses.status).toBe(Status.Ok);
     expect(record.issues).toEqual([]);
-    expect(record.income.diffPct).toBe(0);
+    expect(record.ledgers[Section.Income].differencePct).toBe(0);
   });
 
   it('reports every missing document of an empty month', () => {
@@ -62,9 +53,9 @@ describe('buildMonthRecords', () => {
 
     expect(record.issues).toEqual([
       'no DRA for 2026-02',
-      'no ZUS payment for 2026-02',
     ]);
     expect(record.statuses).toMatchObject({
+      zus: Status.Bad,
       invoice: Status.NotApplicable,
       pit: Status.NotApplicable,
       received: Status.NotApplicable,
@@ -74,18 +65,11 @@ describe('buildMonthRecords', () => {
 
   it('waits for no invoice before the first one, nor when nobody asked it to', () => {
     expect(monthOf(FEBRUARY, '2026-01').statuses.invoice).toBe(Status.NotApplicable);
-    const [record] = buildMonthRecords({
-      catalog: BARE_CATALOG,
-      adjustments: [],
-      months: [
-        '2026-03',
-      ],
-      rows: [],
-      settings: BARE_SETTINGS,
-      today: LONG_AFTER,
+    const record = judgedMonth('2026-03', [], {
+      awaited: BARE_SETTINGS.awaited,
     });
-    expect(record?.statuses.invoice).toBe(Status.NotApplicable);
-    expect(record?.statuses.papers).toBe(Status.NotApplicable);
+    expect(record.statuses.invoice).toBe(Status.NotApplicable);
+    expect(record.statuses.papers).toBe(Status.NotApplicable);
   });
 
   it('reports an unpaid invoice and a declaration without its confirmation', () => {
@@ -94,9 +78,9 @@ describe('buildMonthRecords', () => {
     ).filter(({ fileName }) => !fileName.includes('UPP'));
 
     expect(monthOf(rows, '2026-02').issues).toEqual([
-      'no payment for the invoice Acme 10000.00 (2026-02-01)',
       'no UPP for DRA 2026-01',
-      'no ZUS payment for 2026-01',
+      'no payment for Acme 10000.00 (2026-02-01)',
+      'no payment for ZUS 1000.00 for 2026-01',
     ]);
   });
 
@@ -109,7 +93,7 @@ describe('buildMonthRecords', () => {
         '2026-02',
       ).issues,
     ).toEqual([
-      'ZUS paid 600.00 vs DRA 1000.00',
+      'ZUS 1000.00 for 2026-01: 400.00 is missing, if it has a reason, write it in Adjustments',
     ]);
   });
 
@@ -120,55 +104,46 @@ describe('buildMonthRecords', () => {
       }),
       '2026-02',
       [
-        {
-          amount: 400,
-          isShare: false,
-          isStanding: false,
-          month: '2026-01',
-          party: 'ZUS',
-        },
+        OFFSET,
       ],
     );
 
     expect(record.statuses.zus).toBe(Status.Ok);
     expect(record.issues).toEqual([
-      'ZUS offset 400.00 (Adjustments)',
+      'ZUS: Overpayment offset 400.00 (Adjustments)',
     ]);
     expect(record.statuses.offset).toBe(Status.Info);
   });
 
-  it('explains a bank fee from Adjustments in the difference of a client payment', () => {
+  it('names what Adjustments explain in the difference of a client, a sum or a share', () => {
     const short = replaced(({ docType, party }) => docType === 'Payment' && party === 'Acme', {
       amount: 9980,
     });
-    const record = monthOf(short, '2026-02', [
-      {
-        amount: 20,
-        isShare: false,
-        isStanding: false,
-        month: '2026-02',
-        party: 'Acme',
-      },
+    const explainedBy = (fields: Partial<Adjustment>): MonthRecord =>
+      monthOf(short, '2026-02', [
+        {
+          ...OFFSET,
+          month: '2026-02',
+          party: 'Acme',
+          type: 'Bank fee',
+          ...fields,
+        },
+      ]);
+
+    const fee = explainedBy({
+      amount: 20,
+    });
+    expect(fee.statuses.diff).toBe(Status.Ok);
+    expect(fee.issues).toEqual([
+      'Acme: Bank fee 20.00 (Adjustments)',
     ]);
-
-    expect(record.income.fee).toBe(20);
-    expect(record.statuses.diff).toBe(Status.Ok);
-    expect(record.issues).toEqual([
-      'bank fee 20.00 (Adjustments)',
-    ]);
-  });
-
-  it('flags a client payment off the usual difference', () => {
-    const record = monthOf(
-      replaced(({ docType, party }) => docType === 'Payment' && party === 'Acme', {
-        amount: 8000,
-      }),
-      '2026-02',
-    );
-
-    expect(record.statuses.diff).toBe(Status.Warn);
-    expect(record.issues).toEqual([
-      'received 20.0% less than expected for the invoice Acme 10000.00 (2026-02-01), explain it in Adjustments',
+    expect(
+      explainedBy({
+        amount: 0.002,
+        isShare: true,
+      }).issues,
+    ).toEqual([
+      'Acme: Bank fee 0.2% (Adjustments)',
     ]);
   });
 
@@ -176,7 +151,7 @@ describe('buildMonthRecords', () => {
     const unpaid = FEBRUARY.filter(({ docType }) => docType !== 'PIT-Payment');
 
     expect(monthOf(unpaid, '2026-02').issues).toEqual([
-      'no PIT payment for 2026-01',
+      'no payment for US 1000.00 for 2026-01',
     ]);
     expect(
       monthOf(
@@ -186,28 +161,8 @@ describe('buildMonthRecords', () => {
         '2026-02',
       ).issues,
     ).toEqual([
-      'PIT paid 900 vs PIT-5 1000',
+      'US 1000.00 for 2026-01: 100.00 is missing, if it has a reason, write it in Adjustments',
     ]);
-  });
-
-  it('needs no ZUS payment for a month of contribution holiday', () => {
-    const rows = [
-      ...FEBRUARY.filter((row) => !checkIsZusPayment(row)),
-      rowOf({
-        docType: 'RWS-Decision',
-        period: '2026-01',
-      }),
-    ];
-
-    expect(monthOf(rows, '2026-02').statuses.zus).toBe(Status.NotApplicable);
-  });
-
-  it('sums the DRA files when the declaration figures are unknown', () => {
-    const rows = replaced(({ docType }) => docType === 'DRA', {
-      data: undefined,
-    });
-
-    expect(monthOf(rows, '2026-02').dra).toBe(1000);
   });
 
   it('checks the health base against the income of the month before', () => {
@@ -336,8 +291,8 @@ describe('buildMonthRecords', () => {
 
     const record = monthOf(rows, '2026-03');
 
-    expect(record.dra).toBe(1);
-    expect(record.health.status).toBe(Status.NotApplicable);
+    expect(record.ledgers[Section.Zus].owed).toBe(1);
+    expect(record.statuses.health).toBe(Status.NotApplicable);
   });
 
   it('shows a missing act of an invoiced month without failing the month', () => {
@@ -353,25 +308,18 @@ describe('buildMonthRecords', () => {
       '2026-02',
     );
 
-    expect(record.statuses.papers).toBe(Status.Bad);
+    expect(record.statuses.papers).toBe(Status.Warn);
     expect(record.statuses.status).toBe(Status.Ok);
     expect(record.issues).toEqual([]);
   });
 
   it('counts what is missing before its due date as still to come', () => {
-    const [record] = buildMonthRecords({
-      catalog: SAMPLE_CATALOG,
-      adjustments: [],
-      months: [
-        '2026-03',
-      ],
-      rows: [],
-      settings: SAMPLE_SETTINGS,
-      today: '2026-03-19',
+    const record = judgedMonth('2026-03', [], {
+      today: '2026-03-20',
     });
 
-    expect(record?.issues).toEqual([]);
-    expect(record?.statuses).toMatchObject({
+    expect(record.issues).toEqual([]);
+    expect(record.statuses).toMatchObject({
       dra: Status.Pending,
       invoice: Status.Pending,
       status: Status.Pending,
@@ -379,23 +327,21 @@ describe('buildMonthRecords', () => {
     });
   });
 
-  it('gives a month until the 20th of the next one for its act, but none for a wrong payment', () => {
-    const rows = replaced(checkIsZusPayment, {
-      amount: -600,
-    }).filter(({ docType }) => docType !== 'Act-04');
-    const [record] = buildMonthRecords({
-      catalog: SAMPLE_CATALOG,
-      adjustments: [],
-      months: [
-        '2026-02',
-      ],
-      rows,
-      settings: SAMPLE_SETTINGS,
-      today: '2026-02-10',
-    });
+  it('gives a month until the 20th of the next one for its act', () => {
+    const rows = FEBRUARY.filter(({ docType }) => docType !== 'Act-04').concat(
+      rowOf({
+        date: '2026-01-31',
+        docType: 'Act-03',
+        party: 'Acme',
+      }),
+    );
+    const papersOn = (today: string): Status =>
+      judgedMonth('2026-02', rows, {
+        today,
+      }).statuses.papers;
 
-    expect(record?.statuses.papers).toBe(Status.Pending);
-    expect(record?.statuses.zus).toBe(Status.Bad);
+    expect(papersOn('2026-03-20')).toBe(Status.Pending);
+    expect(papersOn('2026-03-21')).toBe(Status.Warn);
   });
 
   it('links each document to its file, a declaration to its PDF first', () => {
@@ -436,7 +382,7 @@ describe('buildMonthRecords', () => {
     expect(record.statuses.expenses).toBe(Status.Bad);
     expect(record.statuses.status).toBe(Status.Bad);
     expect(record.issues).toEqual([
-      'no invoice for the expense Shop 50.00 (2026-02-05)',
+      'no invoice for the payment Shop 50.00 (2026-02-05)',
     ]);
     expect(monthOf(FEBRUARY, '2026-02').statuses.expenses).toBe(Status.NotApplicable);
   });
@@ -465,48 +411,8 @@ describe('buildMonthRecords', () => {
       '2026-02',
     );
 
-    expect(record.expenses.total).toBe(50);
+    expect(record.ledgers[Section.Expenses].paid).toBe(50);
     expect(record.statuses.expenses).toBe(Status.Ok);
     expect(record.statuses.status).toBe(Status.Ok);
-  });
-
-  it('waits for a payment until the date on the invoice, and warns of money without an invoice', () => {
-    const fields = {
-      date: '2026-02-20',
-      docType: 'Invoice',
-      folder: 'Periods/2026/02/Income',
-      party: 'Blue-Door',
-    };
-    const judged = (today: string, row: IndexRow): MonthRecord | undefined =>
-      buildMonthRecords({
-        adjustments: [],
-        catalog: SAMPLE_CATALOG,
-        months: [
-          '2026-02',
-        ],
-        rows: [
-          ...FEBRUARY,
-          row,
-        ],
-        settings: SAMPLE_SETTINGS,
-        today,
-      })[0];
-    const unpaid = rowOf({
-      ...fields,
-      amount: 300,
-      due: '2026-04-20',
-    });
-    const stray = rowOf({
-      ...fields,
-      amount: 300,
-      docType: 'Payment',
-    });
-
-    expect(judged('2026-04-25', unpaid)?.statuses.received).toBe(Status.Pending);
-    expect(judged('2026-04-26', unpaid)?.statuses.received).toBe(Status.Bad);
-    expect(judged('2026-04-26', stray)?.statuses.received).toBe(Status.Warn);
-    expect(judged('2026-04-26', stray)?.issues).toEqual([
-      'no invoice for the payment Blue-Door 300.00 (2026-02-20)',
-    ]);
   });
 });

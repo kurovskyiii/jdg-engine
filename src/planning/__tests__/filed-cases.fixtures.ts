@@ -270,7 +270,7 @@ export const FILED_CASES: readonly FiledCase[] = [
   },
   {
     amount: -100,
-    doubt: 'it corrects an earlier invoice, compare the amounts by hand',
+    doubt: 'its amount has to be the change, such as -200.00',
     ext: 'pdf',
     path: 'Periods/2026/12/Expenses/2026-12-01_Blue-Door_Invoice-Correction.pdf',
     text: 'Krajowy System e-Faktur Numer Faktury: FA/1/12/2026 Faktura korygująca Numer KSeF: 5265877635-20261201-0100001AF629-AF Sprzedawca NIP: 5265877635 Nazwa: Blue Door S.A. Adres ul. Długa 1 Nabywca NIP: 5260000000 Nazwa: Jan Kowalski Adres ul. Krótka 2 Szczegóły Data wystawienia, z zastrzeżeniem art. 106na ust. 1 ustawy: 01.12.2026 Kod waluty: EUR Numer KSeF faktury korygowanej: 1111111111-20260101-0100001AF629-AF Korekta kwoty należności ogółem: -100,00 EUR',
@@ -313,7 +313,7 @@ export const FILED_CASES: readonly FiledCase[] = [
   },
   {
     amount: -100,
-    doubt: 'it corrects an earlier invoice, compare the amounts by hand',
+    doubt: 'its amount has to be the change, such as -200.00',
     ext: 'xml',
     path: 'Periods/2026/12/Expenses/2026-12-01_Blue-Door_Invoice-Correction.xml',
     text: '<Faktura xmlns="http://crd.gov.pl/wzor/2025/06/25/13775/"><Naglowek><KodFormularza kodSystemowy="FA (3)">FA</KodFormularza></Naglowek><Podmiot1><DaneIdentyfikacyjne><NIP>5265877635</NIP><Nazwa>Blue Door S.A.</Nazwa></DaneIdentyfikacyjne></Podmiot1><Podmiot2><DaneIdentyfikacyjne><NIP>1234567890</NIP><Nazwa>Jan Kowalski</Nazwa></DaneIdentyfikacyjne></Podmiot2><Fa><KodWaluty>PLN</KodWaluty><P_1>2026-12-01</P_1><P_2>FA/1/12/2026</P_2><P_15>-100.00</P_15><RodzajFaktury>KOR</RodzajFaktury></Fa></Faktura>',
@@ -409,7 +409,7 @@ export const FILED_CASES: readonly FiledCase[] = [
   },
   {
     amount: 10,
-    doubt: 'it corrects an earlier invoice, compare the amounts by hand',
+    doubt: 'its amount has to be the change, such as -200.00',
     ext: 'pdf',
     path: 'Periods/2026/12/Expenses/2026-12-29_Blue-Door_Invoice-Correction.pdf',
     text: 'Faktura korygująca 2/12/2026 Data wystawienia: 2026-12-29 Sprzedawca: Blue Door S.A. Nabywca: Jan Kowalski Razem do zapłaty: -10,00 PLN',

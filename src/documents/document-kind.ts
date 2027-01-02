@@ -1,6 +1,8 @@
 import type { Figures } from '../archive/figures.ts';
-import type { IndexRow } from '../archive/index-row.ts';
 import type { Section } from '../archive/section.ts';
+import type { Variant } from '../archive/variant.ts';
+import type { Deadline } from '../calendar/deadline.ts';
+import type { Every } from '../settings/rules.ts';
 
 export enum Confidence {
   High = 'high',
@@ -122,6 +124,7 @@ export interface SharedForm extends DocumentForm {
 }
 
 export enum Money {
+  Corrected = 'corrected',
   Due = 'due',
   Paid = 'paid',
   Quoted = 'quoted',
@@ -137,18 +140,15 @@ export interface Accounting {
 export enum Importance {
   Required = 'required',
   Advised = 'advised',
-  Informative = 'informative',
 }
 
-export interface MonthlyExpectation {
-  readonly dueDay: string;
+// Why: a document that must come every month or every year, with its one deadline; a month or a year
+// that misses it is not complete.
+export interface Expectation {
+  readonly confirmedBy?: Variant;
+  readonly deadline: Deadline;
+  readonly every: Every;
   readonly importance: Importance;
-}
-
-export interface YearlyExpectation {
-  readonly due: string;
-  readonly importance: Importance;
-  readonly isExpected?: (rows: readonly IndexRow[], year: string) => boolean;
   readonly label: string;
   readonly periodOf?: (year: string) => string;
 }
@@ -162,9 +162,9 @@ export interface FiguresSource {
 // one more entry and no other code learns of it.
 export interface DocumentKind {
   readonly accounting?: Accounting;
+  readonly expected?: readonly Expectation[];
   readonly figures?: FiguresSource;
   readonly forms: readonly DocumentForm[];
-  readonly monthly?: MonthlyExpectation;
   readonly needs?: readonly Need[];
   readonly party?: string;
   readonly periodFromDate?: (date: string) => string;
@@ -174,5 +174,4 @@ export interface DocumentKind {
     string,
     ...string[],
   ];
-  readonly yearly?: YearlyExpectation;
 }

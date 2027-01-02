@@ -1,7 +1,6 @@
 import { INDEX_COLUMNS, SheetName } from '../archive/archive-layout.ts';
-import { RULE_COLUMNS } from '../settings/parse-rules.ts';
 import type { Settings } from '../settings/settings.ts';
-import { formatDocuments } from './documents-sheet.ts';
+import { formatOwnerSheets } from './owner-book.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 
@@ -20,21 +19,6 @@ const HEADERS: ReadonlyMap<SheetName, readonly string[]> = new Map<SheetName, re
       'notes',
     ],
   ],
-  [
-    SheetName.Adjustments,
-    [
-      'period',
-      'party',
-      'type',
-      'amount',
-      'comment',
-      'document link',
-    ],
-  ],
-  [
-    SheetName.Documents,
-    RULE_COLUMNS,
-  ],
 ]);
 const DEFAULT_SHEET = /^(Sheet|Лист|Arkusz)1$/;
 
@@ -49,7 +33,7 @@ export function prepareIndexBook(book: Book, { timeZone }: Settings): void {
       sheet.setFrozenRows(1);
     }
   }
-  formatDocuments(book);
+  formatOwnerSheets(book);
   for (const sheet of book
     .getSheets()
     .filter((candidate) => DEFAULT_SHEET.test(candidate.getName()))) {

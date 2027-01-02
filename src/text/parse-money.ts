@@ -14,3 +14,11 @@ export function parseMoney(text: string | undefined): number | undefined {
 }
 
 export const roundToCents = (value: number): number => Math.round(value * CENTS) / CENTS;
+
+export const CENT = 0.01;
+
+export const isSameMoney = (one: number, other: number, tolerance = CENT): boolean =>
+  Math.abs(one - other) < tolerance;
+
+export const sumOf = (amounts: readonly number[]): number =>
+  roundToCents(amounts.reduce((sum, amount) => sum + amount, 0));

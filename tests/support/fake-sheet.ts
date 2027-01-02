@@ -131,6 +131,11 @@ export class FakeSheet {
     return this;
   }
 
+  insertRowAfter(row: number): this {
+    this.grid.splice(row, 0, []);
+    return this;
+  }
+
   insertChart(chart: unknown): void {
     this.charts.push(chart);
   }

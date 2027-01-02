@@ -1,9 +1,6 @@
-import type { Awaited } from './awaited-documents.ts';
-import type { Unchecked } from './find-unchecked.ts';
-import type { HealthBase } from './health-base.ts';
-import type { MonthExpenses } from './match-expenses.ts';
-import type { MonthIncome } from './match-income.ts';
-import type { Status } from './status.ts';
+import type { Section } from '../archive/section.ts';
+import type { Status } from '../archive/status.ts';
+import type { LedgerMonth } from '../ledger/build-ledger.ts';
 
 export type DocumentKey =
   | 'dra'
@@ -16,25 +13,6 @@ export type DocumentKey =
   | 'zus';
 
 export type DocumentLinks = Readonly<Partial<Record<DocumentKey, string>>>;
-
-export interface MonthFigures {
-  readonly awaited: readonly Awaited[];
-  readonly dra: number;
-  readonly expenses: MonthExpenses;
-  readonly hasDra: boolean;
-  readonly hasUpp: boolean;
-  readonly health: HealthBase;
-  readonly income: MonthIncome;
-  readonly isHoliday: boolean;
-  readonly links: DocumentLinks;
-  readonly month: string;
-  readonly offset: number;
-  readonly period: string;
-  readonly pit5: number;
-  readonly pitPaid: number;
-  readonly unchecked: Unchecked;
-  readonly zusPaid: number;
-}
 
 export interface MonthStatuses {
   readonly diff: Status;
@@ -51,7 +29,14 @@ export interface MonthStatuses {
   readonly zus: Status;
 }
 
-export interface MonthRecord extends MonthFigures {
+// Why: a month only shows what the ledgers and the expectations say of it and holds no rule of its
+// own.
+export interface MonthRecord {
   readonly issues: readonly string[];
+  readonly ledgers: Readonly<Record<Section, LedgerMonth>>;
+  readonly links: DocumentLinks;
+  readonly month: string;
+  // Why: the month whose contributions and tax are declared and paid in this one.
+  readonly period: string;
   readonly statuses: MonthStatuses;
 }

@@ -5,7 +5,7 @@ import { checkCounts } from '../../documents/accounting.ts';
 import { DocType } from '../../documents/doc-type.ts';
 import { Money } from '../../documents/document-kind.ts';
 import { BARE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
-import { buildCatalog, knownTypes } from '../build-catalog.ts';
+import { buildCatalog, typesWithMoney } from '../build-catalog.ts';
 import { SAMPLE_CATALOG } from './sample-catalog.fixtures.ts';
 
 const income = 'Periods/2026/01/Income';
@@ -68,6 +68,12 @@ describe('the catalogue', () => {
       money: Money.Quoted,
     },
     {
+      docType: DocType.InvoiceCorrection,
+      folder: income,
+      ledger: Section.Income,
+      money: Money.Corrected,
+    },
+    {
       docType: DocType.Refund,
       folder: 'Periods/2026/01/PIT',
       ledger: Section.Pit,
@@ -85,10 +91,9 @@ describe('the catalogue', () => {
     },
   );
 
-  it('counts no money for a letter, a correction or a type it does not know', () => {
+  it('counts no money for a letter or a type it does not know', () => {
     for (const docType of [
       'Letter',
-      DocType.InvoiceCorrection,
       'Poem',
     ]) {
       expect(
@@ -110,13 +115,11 @@ describe('the catalogue', () => {
     );
   });
 
-  it('tells the types it has by itself and those whose money it counts', () => {
-    const { all, withMoney } = knownTypes(BARE_SETTINGS);
+  it('tells the types whose money it counts', () => {
+    const types = typesWithMoney(BARE_SETTINGS);
 
-    expect(withMoney.has(DocType.Invoice)).toBe(true);
-    expect(withMoney.has(DocType.Dra)).toBe(true);
-    expect(withMoney.has('Contract')).toBe(false);
-    expect(all.has('Contract')).toBe(true);
-    expect(all.has('Act')).toBe(false);
+    expect(types.has(DocType.Invoice)).toBe(true);
+    expect(types.has(DocType.Dra)).toBe(true);
+    expect(types.has('Contract')).toBe(false);
   });
 });

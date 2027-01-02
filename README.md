@@ -16,31 +16,20 @@ and checks them every month and every year.
   Correct the cell in the `Index` and set the status to `filed`; the Checklist follows within 15 minutes, and so do
   the name and the month of an invoice or a payment.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
-- **Income.** A client is whoever an invoice was written to, and there may be any number of them. Every invoice looks for
-  its payment: in full, short, in parts or together with others. It is late five days after its payment term, or on the
-  21st of the next month without one. A payment that differs from its invoice is reported
-  until the `Adjustments` explain it.
+- **Money.** An invoice, a DRA and a PIT-5 all say the same: who owes whom how much by when. Every such debt looks for
+  its payment by one set of rules, for clients, shops, ZUS and the tax office alike: in full, in parts, several at once,
+  short, too much or given back. A correction changes the invoice it corrects. An invoice is late five days after its
+  payment term, and everything without a term after the 20th of the next month. Whatever differs is reported until
+  [you explain it](#what-only-you-know).
 - **Monthly check** (21st). Your invoices and their payments, your own monthly documents, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
   income, and the integrity of every archived file.
   Result in the `Checklist` and `Summary` sheets and by e-mail.
 - **Checklist.** The `Checklist` sheet is redrawn after every inbox run that filed something, after an edit of
-  the `Index`, the `Adjustments` or the `Documents` and once a day, the month under way included: a value opens its file, ⏳ marks a document not due yet (the 20th; your own
-  monthly documents by the 20th of the next month).
+  the `Index` or of a sheet you fill in, and once a day, the month under way included: a value opens its file, ⏳ marks a document or a payment not due yet.
 - **Annual check** (22nd). KPiR printout, PIT-36, the April DRA with the annual health settlement and your own
   yearly documents, each after its deadline. Result in the year rows of the
   `Checklist` sheet; e-mail only when something is overdue.
-
-Known differences go into the `Adjustments` sheet, so that nothing is taken for granted because it happened before:
-
-| period | party | type | amount |
-|---|---|---|---|
-| `2026-08` | `Acme` | `Bank fee` | `20.00` |
-| `2026-06` | `ZUS` | `Overpayment offset` | `944.88` |
-| `from 2025-11` | `Acme` | `Tax withheld abroad` | `11%` |
-
-The amount is what was not received or not paid: a sum, or a share of the invoice with `%`. A period with `from` holds
-for every later month, until another row with `from` replaces it.
 
 Recognised documents:
 
@@ -56,7 +45,7 @@ Recognised documents:
 - **Other invoices and payments** of any seller and any bank, in Polish, English or German, in złoty or another currency;
   a transfer between the owner's own accounts is filed and counts for nothing.
 - **Contracts**, terms and privacy policies of anyone.
-- **Your own documents**: whatever the [`Documents` sheet](#documents-of-your-own) describes.
+- **Your own documents**: whatever the [`Documents` sheet](#what-only-you-know) describes.
 
 The engine is a core with extensions. The core keeps the books and knows no bank, program or office: it says what a sale,
 a purchase, a payment, a refund or a proforma means, and reads any invoice and any transfer by the labels in common use.
@@ -76,30 +65,49 @@ To add one, write a reader that only tells what the document says, or a kind of 
 fields, its folder, what its amount means and when it is expected, and put it in the list. An extension imports nothing
 from another.
 
-## Documents of your own
+## What only you know
 
 Nothing has to be filled in: clients, vendors, contracts, invoices, payments and everything the state prescribes are
-recognised without it. The `Documents` sheet of `JDG Index` is for what nobody else has, one row per document, and a grey
-row under its header tells what goes where:
+recognised without it. Three sheets of `JDG Index` are for what nobody else knows, and a grey row under each header
+tells what goes where.
 
-| Document | Party | Written as | Must contain | Number after | Expected | Folder |
-|---|---|---|---|---|---|---|
-| `Invoice` | `Acme` | `Acme Ltd, ACME HOLDING` | | | `Every month by 20` | |
-| `Contract` | `Office` | `Virtual Office` | | | | |
-| `Act` | `Acme` | | `7/2025` | `ACT No., АКТ №` | `Every month, optional` | |
-| `Tax-Certificate` | `Tax-Abroad` | | `CERTIFICATE + tax withheld` | | `Every year by 1 April` | |
-| `Policy` | `Umbrella` | | `Polisa + Blue Umbrella` | | | `Company/Insurance` |
+**`Parties`: who is it, and how do you work together.** What is written here holds every month.
+
+| Party | Written as | Invoice expected | Keeps back | Since |
+|---|---|---|---|---|
+| `Acme` | `Acme Ltd, ACME HOLDING` | `Every month by 20` | `11%` | `2026-01` |
+| `Office` | `Virtual Office` | | | |
+
+- **Written as** gives a party a short name for files and folders; without it the name on its documents is used.
+- **Keeps back** is what is missing from every payment as agreed, such as a tax withheld abroad: a share of the invoice
+  with `%`, or a sum. It holds from the month in **Since** until another row of the same party replaces it.
+
+**`Documents`: how to tell a special document.**
+
+| Document | Party | Must contain | Number after | Expected | Folder |
+|---|---|---|---|---|---|
+| `Act` | `Acme` | `7/2025` | `ACT No., АКТ №` | `Every month, optional` | |
+| `Tax-Certificate` | `Tax-Abroad` | `CERTIFICATE + tax withheld` | | `Every year by 1 April` | |
+| `Policy` | `Umbrella` | `Polisa + Blue Umbrella` | | | `Company/Insurance` |
 
 - A comma means or, a plus means and. Words in capitals are looked for in capitals only, as a title is written. Letters
   that look alike in Latin and Cyrillic, lost Polish marks and extra spaces of a scan do not matter.
-- **Written as** gives a party a short name for files and folders; without it the name on its documents is used.
 - **Number after** holds the words before the number of such documents: `Act` with the number 3 is filed as `Act-03`.
-- **Expected** documents are waited for from the first one that came. A missing one turns its month or year yellow, and
-  an optional one is only shown.
-- **Status** is written by the engine within 15 minutes: `✓` with the folder, or what to correct. A wrong row is left out.
+- An invoice or a bank confirmation is never taken for a document of your own.
 
-An invoice or a bank confirmation is never taken for a document of your own. When the sheet changes, the files in
-`_Unsorted` are read again.
+**`Adjustments`: what happened once.** One row is one month of one party, of `ZUS` or of `US` (the tax office).
+
+| Period | Party | Type | Amount |
+|---|---|---|---|
+| `2026-08` | `Acme` | `Bank fee` | `20.00` |
+| `2026-06` | `ZUS` | `Overpayment offset` | `300.00` |
+
+- The amount is what was not received or not paid: a sum, or a share with `%`; money paid on top is below zero.
+- The period is the month of the invoice, or the month the DRA or the PIT-5 is for.
+
+Whatever is expected is waited for from the first such document that came. A missing one turns its month or year yellow,
+and an optional one is only shown. The engine writes **Status** within 15 minutes: `✓`, or what to correct; a wrong row
+is left out. When `Parties` or `Documents` change, the files in `_Unsorted` are read again.
 
 ## Settings
 
@@ -167,17 +175,18 @@ functions.
 
 | Folder | Holds |
 |---|---|
-| `src/calendar`, `src/text` | dates, months, amounts, file names |
+| `src/calendar`, `src/text` | dates, months, deadlines, amounts, file names |
 | `src/schedule` | when each entry point runs |
-| `src/settings` | the JDG_* settings and the rules of the owner |
+| `src/settings` | the JDG_* settings and the three sheets of the owner |
 | `src/archive` | the archive itself: folders, sheets, sections, the rows of the Index, statuses, variants in file names |
 | `src/documents` | what a kind of document is and how one is recognised |
 | `src/reading` | amounts, dates, parties and numbers by the labels in common use |
 | `src/books` | what an invoice and a transfer mean in the books, whoever issued them |
 | `src/extensions` | banks, programs and offices, each in a folder of its own |
 | `src/catalog` | the core and the extensions put together |
+| `src/ledger` | debts, payments and the one settlement of both |
 | `src/planning` | a batch: one date per group, confirmations to their declaration, unique names, duplicates |
-| `src/checks` | monthly, annual and integrity checks, report texts |
+| `src/checks` | what each month and year has to have, integrity, report texts |
 | `src/integrations` | Drive, Sheets, OCR, mail and triggers: everything that calls Apps Script |
 | `src/entrypoints`, `src/main.ts` | the runs the triggers start |
 
@@ -197,7 +206,7 @@ Tests run with `bun test`:
 - `tests/e2e` — the built `Code.gs` in an in-memory Apps Script (`tests/support`), from `setup` on an empty Drive to
   the reports.
 - `tests/fixtures` — the same on a copy of a real archive, run by `bun run fixtures` with `JDG_FIXTURES` naming a
-  folder with `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json`, `rules.json` and `jdg.env`. Such data stays out
+  folder with `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json` and `jdg.env`. Such data stays out
   of the repository. After an intended change of output, record it again with `JDG_RECORD=1`.
 
 ## License

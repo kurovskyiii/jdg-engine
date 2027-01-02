@@ -2,13 +2,12 @@ import type { IndexColumn } from '../archive/archive-layout.ts';
 import { INDEX_COLUMNS, SheetName } from '../archive/archive-layout.ts';
 import { EntryStatus } from '../archive/entry-status.ts';
 import { textOf } from './index-sheet.ts';
-import { Color, MONEY, styleHeader } from './sheet-table.ts';
+import { Color, MONEY } from './sheet-table.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 type Sheet = GoogleAppsScript.Spreadsheet.Sheet;
 
 const FIRST_ROW = 2;
-const SHARE = '0.##%';
 const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
 const HIDDEN: readonly IndexColumn[] = [
   'added',
@@ -65,35 +64,6 @@ const STATUS_COLORS: ReadonlyMap<string, Color> = new Map([
   [
     EntryStatus.Deleted,
     Color.Deleted,
-  ],
-]);
-enum AdjustmentColumn {
-  Period = 1,
-  Type = 3,
-  Amount = 4,
-  Comment = 5,
-  Link = 6,
-}
-const PERIOD_COLUMN_WIDTH = 80;
-const TYPE_WIDTH = 140;
-const COMMENT_WIDTH = 520;
-const LINK_WIDTH = 320;
-const ADJUSTMENT_WIDTHS: ReadonlyMap<AdjustmentColumn, number> = new Map([
-  [
-    AdjustmentColumn.Period,
-    PERIOD_COLUMN_WIDTH,
-  ],
-  [
-    AdjustmentColumn.Type,
-    TYPE_WIDTH,
-  ],
-  [
-    AdjustmentColumn.Comment,
-    COMMENT_WIDTH,
-  ],
-  [
-    AdjustmentColumn.Link,
-    LINK_WIDTH,
   ],
 ]);
 
@@ -185,24 +155,4 @@ export function formatIndex(book: Book): void {
   linkFileNames(sheet, count);
   writeDates(sheet, count);
   styleIndex(sheet, count);
-}
-
-export function formatAdjustments(book: Book): void {
-  const sheet = book.getSheetByName(SheetName.Adjustments);
-  if (!sheet || sheet.getLastRow() < 1) {
-    return;
-  }
-  const count = Math.max(sheet.getLastRow() - 1, 1);
-  styleHeader(sheet.getRange(1, 1, 1, AdjustmentColumn.Link));
-  sheet.getRange(FIRST_ROW, AdjustmentColumn.Period, count, 1).setNumberFormat('yyyy-mm');
-  const amounts = sheet.getRange(FIRST_ROW, AdjustmentColumn.Amount, count, 1);
-  amounts.setNumberFormats(
-    amounts.getDisplayValues().map(([shown = '']) => [
-      shown.endsWith('%') ? SHARE : MONEY,
-    ]),
-  );
-  sheet.setFrozenRows(1);
-  for (const [column, columnWidth] of ADJUSTMENT_WIDTHS) {
-    sheet.setColumnWidth(column, columnWidth);
-  }
 }

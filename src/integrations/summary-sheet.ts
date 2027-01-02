@@ -1,6 +1,7 @@
 import { SheetName } from '../archive/archive-layout.ts';
+import { Section } from '../archive/section.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
-import { roundToCents } from '../text/parse-money.ts';
+import { roundToCents, sumOf } from '../text/parse-money.ts';
 import { firstDayOf } from './month-date.ts';
 import type { Column } from './sheet-table.ts';
 import { Align, clearSheet, MONEY, MONTH_FORMAT, writeTable } from './sheet-table.ts';
@@ -31,6 +32,12 @@ const amountColumn = (
   width: AMOUNT_WIDTH,
 });
 
+// Why: money is shown in the month it moved, whatever it was for.
+const cashOf =
+  (section: Section) =>
+  ({ ledgers }: MonthRecord): number =>
+    ledgers[section].cash;
+
 // Why: the amounts keep the order they have in the Checklist sheet.
 const COLUMNS: readonly Column<MonthRecord>[] = [
   {
@@ -41,12 +48,21 @@ const COLUMNS: readonly Column<MonthRecord>[] = [
     value: ({ month }) => firstDayOf(month),
     width: MONTH_WIDTH,
   },
-  amountColumn('Received', ({ income }) => income.cash),
-  amountColumn('Expenses', ({ expenses }) => expenses.total),
-  amountColumn('ZUS', ({ zusPaid }) => zusPaid),
-  amountColumn('PIT', ({ pitPaid }) => pitPaid),
-  amountColumn('Left', ({ expenses, income, pitPaid, zusPaid }) =>
-    roundToCents(income.cash - expenses.total - zusPaid - pitPaid),
+  amountColumn('Received', cashOf(Section.Income)),
+  amountColumn('Expenses', cashOf(Section.Expenses)),
+  amountColumn('ZUS', cashOf(Section.Zus)),
+  amountColumn('PIT', cashOf(Section.Pit)),
+  amountColumn('Left', (record) =>
+    roundToCents(
+      cashOf(Section.Income)(record) -
+        sumOf(
+          [
+            Section.Expenses,
+            Section.Zus,
+            Section.Pit,
+          ].map((section) => cashOf(section)(record)),
+        ),
+    ),
   ),
 ];
 

@@ -2,9 +2,8 @@ import { Section } from '../archive/section.ts';
 import { checkCounts } from '../documents/accounting.ts';
 import type { Classification, DocumentKind, Price } from '../documents/document-kind.ts';
 import { BOOKS_CURRENCY, Money, UNKNOWN_PARTY } from '../documents/document-kind.ts';
+import { isSameMoney } from '../text/parse-money.ts';
 import type { FoundEntry, KnownInvoice } from './plan-entry.ts';
-
-const CENT = 0.01;
 
 // Why: a proforma is no proof of a cost, but it names who is paid as well as an invoice does.
 export const checkNamesPayee = (kind: DocumentKind | undefined): boolean =>
@@ -30,7 +29,7 @@ const checkIsPaid = (
   { amount, currency = BOOKS_CURRENCY }: KnownInvoice,
   prices: readonly Price[],
 ): boolean =>
-  prices.some((price) => price.currency === currency && Math.abs(price.amount - amount) < CENT);
+  prices.some((price) => price.currency === currency && isSameMoney(price.amount, amount));
 
 const wordsOf = (name: string): string[] =>
   name

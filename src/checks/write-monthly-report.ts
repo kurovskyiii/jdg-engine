@@ -1,7 +1,8 @@
+import { Status } from '../archive/status.ts';
+import { EXPLAINED } from './build-month-records.ts';
 import type { MonthRecord } from './month-record.ts';
 import type { Report } from './report.ts';
 import { bulleted, pluralize } from './report.ts';
-import { Status } from './status.ts';
 
 export interface MonthlyReportInput {
   readonly integrity: readonly string[];
@@ -22,7 +23,7 @@ export function writeMonthlyReport({
 }: MonthlyReportInput): Report {
   const record = records.find((candidate) => candidate.month === month);
   const issues = record
-    ? record.issues.filter((issue) => !issue.endsWith('(Adjustments)'))
+    ? record.issues.filter((issue) => !issue.endsWith(EXPLAINED))
     : [
         `no data for ${month}`,
       ];

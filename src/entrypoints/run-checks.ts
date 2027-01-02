@@ -4,7 +4,6 @@ import type { IndexRow } from '../archive/index-row.ts';
 import { periodFolder, Section } from '../archive/section.ts';
 import { monthOf, monthRange, previousMonth } from '../calendar/month.ts';
 import { buildCatalog } from '../catalog/build-catalog.ts';
-import { paperTypes } from '../checks/awaited-documents.ts';
 import { buildMonthRecords } from '../checks/build-month-records.ts';
 import type { YearRecord } from '../checks/build-year-records.ts';
 import { buildYearRecords } from '../checks/build-year-records.ts';
@@ -13,19 +12,25 @@ import { selectUnchecked } from '../checks/find-unchecked.ts';
 import type { MonthRecord } from '../checks/month-record.ts';
 import { writeAnnualReport } from '../checks/write-annual-report.ts';
 import { writeMonthlyReport } from '../checks/write-monthly-report.ts';
+import type { Catalog } from '../documents/catalog.ts';
+import { DocType } from '../documents/doc-type.ts';
 import type { MonthRow } from '../integrations/checklist-sheet.ts';
 import { writeChecklistSheet } from '../integrations/checklist-sheet.ts';
 import { checkedAt, today } from '../integrations/clock.ts';
-import { readProfile, writeStatuses } from '../integrations/documents-sheet.ts';
 import { checkIsDrawn, rememberDrawn } from '../integrations/drawn-state.ts';
 import { folderUrl, listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
-import { formatAdjustments, formatIndex } from '../integrations/format-index.ts';
-import { readAdjustments } from '../integrations/index-sheet.ts';
+import { formatIndex } from '../integrations/format-index.ts';
 import { markTrashed, tidyArchive, withFigures } from '../integrations/maintain-archive.ts';
+import type { OwnerBook } from '../integrations/owner-book.ts';
+import { profileOf, readOwnerBook, writeOwnerStatuses } from '../integrations/owner-book.ts';
 import { readFileStates } from '../integrations/read-file-states.ts';
 import { sendReport, sheetLink } from '../integrations/send-report.ts';
 import { writeSummarySheet } from '../integrations/summary-sheet.ts';
+import type { Ledger } from '../ledger/build-ledger.ts';
+import { buildLedger } from '../ledger/build-ledger.ts';
+import { valuesOf } from '../settings/owner-table.ts';
 import type { Profile } from '../settings/rules.ts';
+import { Every } from '../settings/rules.ts';
 import type { Settings } from '../settings/settings.ts';
 
 type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
@@ -33,30 +38,70 @@ type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 const filedOf = (rows: readonly IndexRow[]): IndexRow[] =>
   rows.filter(({ status }) => checkIsArchived(status));
 
-interface RecordsInput {
+// Why: everything a check looks at is read once, so the months and the years are judged by the same
+// rows, rules and day.
+interface Archive {
   readonly book: Book;
-  readonly filed: readonly IndexRow[];
-  readonly lastMonth: string;
+  readonly catalog: Catalog;
+  readonly owner: OwnerBook;
+  readonly rows: readonly IndexRow[];
+  readonly settings: Profile;
 }
 
-function monthRecordsUpTo(
-  settings: Profile,
-  { book, filed, lastMonth }: RecordsInput,
-): MonthRecord[] {
-  return buildMonthRecords({
-    adjustments: readAdjustments(book, settings),
-    catalog: buildCatalog(settings),
-    months: monthRange(settings.firstMonth, lastMonth),
-    rows: filed,
+function readArchive(book: Book, base: Settings): Archive {
+  const owner = readOwnerBook(book, base);
+  const settings = profileOf(owner, base);
+  const catalog = buildCatalog(settings);
+  return {
+    book,
+    catalog,
+    owner,
+    rows: withFigures(book, settings, catalog),
     settings,
+  };
+}
+
+interface Records {
+  readonly filed: readonly IndexRow[];
+  readonly ledger: Ledger;
+  readonly months: readonly MonthRecord[];
+  readonly years: readonly YearRecord[];
+}
+
+function judgeArchive({ catalog, owner, rows, settings }: Archive, lastMonth: string): Records {
+  const filed = filedOf(rows);
+  const input = {
+    awaited: settings.awaited,
+    catalog,
+    rows: filed,
     today: today(settings),
+  };
+  const ledger = buildLedger({
+    ...input,
+    adjustments: valuesOf(owner.adjustments),
+    parties: settings.parties,
   });
+  const months = buildMonthRecords({
+    ...input,
+    ledger,
+    months: monthRange(settings.firstMonth, lastMonth),
+  });
+  return {
+    filed,
+    ledger,
+    months,
+    years: buildYearRecords({
+      ...input,
+      firstMonth: settings.firstMonth,
+      monthRecords: months,
+    }),
+  };
 }
 
 // Why: a single invoice opens from its amount, and several open as the folder that holds them.
 const withFolders = (settings: Settings, records: readonly MonthRecord[]): MonthRow[] =>
   records.map((record) => {
-    const { total, issues } = record.expenses;
+    const { debts, payments } = record.ledgers[Section.Expenses];
     const folderOf = (section: Section): string | undefined =>
       folderUrl(
         settings,
@@ -67,8 +112,9 @@ const withFolders = (settings: Settings, records: readonly MonthRecord[]): Month
       );
     return {
       ...record,
-      expensesFolder: total > 0 || issues.length > 0 ? folderOf(Section.Expenses) : undefined,
-      incomeFolder: record.income.invoices.length > 1 ? folderOf(Section.Income) : undefined,
+      expensesFolder: debts.length + payments.length > 0 ? folderOf(Section.Expenses) : undefined,
+      incomeFolder:
+        record.ledgers[Section.Income].debts.length > 1 ? folderOf(Section.Income) : undefined,
     };
   });
 
@@ -79,56 +125,34 @@ const unsortedCount = (settings: Settings): number =>
     }),
   ).length;
 
-const yearRecordsOf = (
-  settings: Profile,
-  filed: readonly IndexRow[],
-  monthRecords: readonly MonthRecord[],
-): YearRecord[] =>
-  buildYearRecords({
-    catalog: buildCatalog(settings),
-    monthRecords,
-    rows: filed,
-    settings,
-    today: today(settings),
-  });
+const papersOf = ({ awaited }: Profile): string[] =>
+  awaited
+    .filter(({ every, type }) => every === Every.Month && type !== DocType.Invoice)
+    .map(({ type }) => type);
 
-interface ChecklistInput {
-  readonly filed: readonly IndexRow[];
-  readonly integrity: readonly string[] | undefined;
-}
-
-function drawSheets(
-  book: Book,
-  settings: Profile,
-  { filed, integrity }: ChecklistInput,
-): MonthRecord[] {
-  const records = monthRecordsUpTo(settings, {
-    book,
-    filed,
-    lastMonth: monthOf(today(settings)),
-  });
+function drawSheets(archive: Archive, integrity: readonly string[] | undefined): Records {
+  const { book, owner, settings } = archive;
+  const records = judgeArchive(archive, monthOf(today(settings)));
+  const { filed, ledger, months, years } = records;
   writeChecklistSheet(book, {
     checkedAt: checkedAt(settings),
     integrity,
-    paperTypes: paperTypes(settings.awaited),
-    records: withFolders(settings, records),
+    paperTypes: papersOf(settings),
+    records: withFolders(settings, months),
     unchecked: selectUnchecked(filed).length,
-    unreadRules: writeStatuses(book, settings),
+    unreadRows: writeOwnerStatuses(book, owner, ledger.idle),
     unsorted: unsortedCount(settings),
-    years: yearRecordsOf(settings, filed, records),
+    years,
   });
-  writeSummarySheet(book, records);
+  writeSummarySheet(book, months);
   rememberDrawn(book, settings);
   return records;
 }
 
 // Why: the Checklist shows the month under way too and is redrawn whenever the inbox files
 // something; the integrity of every file is still checked only on the 21st.
-export function refreshChecklist(book: Book, settings: Profile): void {
-  drawSheets(book, settings, {
-    filed: filedOf(withFigures(book, settings, buildCatalog(settings))),
-    integrity: undefined,
-  });
+export function refreshChecklist(book: Book, settings: Settings): void {
+  drawSheets(readArchive(book, settings), undefined);
 }
 
 // Why: a person corrects a field right in the Index, and the Checklist has to follow without waiting
@@ -137,34 +161,29 @@ export function redrawIfStale(settings: Settings): void {
   const book = openIndexBook(settings);
   if (!checkIsDrawn(book, settings)) {
     tidyArchive(book, settings);
-    refreshChecklist(book, readProfile(book, settings));
+    refreshChecklist(book, settings);
   }
 }
 
 // Why: on the 21st every month up to the last one is checked, and every archived file for integrity.
-export function runMonthlyCheck(base: Settings): void {
-  const book = openIndexBook(base);
-  const settings = readProfile(book, base);
-  const rows = withFigures(book, settings, buildCatalog(settings));
-  const tracked = selectTracked(rows);
+export function runMonthlyCheck(settings: Settings): void {
+  const book = openIndexBook(settings);
+  const archive = readArchive(book, settings);
+  const tracked = selectTracked(archive.rows);
   const integrity = findIntegrityProblems(
     tracked,
     readFileStates(tracked.map(({ fileId }) => fileId)),
   );
-  const records = drawSheets(book, settings, {
-    filed: filedOf(rows),
-    integrity,
-  });
+  const { months } = drawSheets(archive, integrity);
   formatIndex(book);
-  formatAdjustments(book);
   if (settings.emailReports) {
     sendReport(
       writeMonthlyReport({
         integrity,
         link: sheetLink(book, SheetName.Checklist),
         month: previousMonth(today(settings)),
-        records,
-        unchecked: selectUnchecked(rows).length,
+        records: months,
+        unchecked: selectUnchecked(archive.rows).length,
         unsorted: unsortedCount(settings),
       }),
     );
@@ -173,19 +192,9 @@ export function runMonthlyCheck(base: Settings): void {
 
 // Why: on the 22nd the year-end documents of every year are checked for an e-mail, which goes out
 // only when one is overdue; the Checklist was drawn with the same years the day before.
-export function runAnnualCheck(base: Settings): void {
-  const book = openIndexBook(base);
-  const settings = readProfile(book, base);
-  const filed = filedOf(withFigures(book, settings, buildCatalog(settings)));
-  const years = yearRecordsOf(
-    settings,
-    filed,
-    monthRecordsUpTo(settings, {
-      book,
-      filed,
-      lastMonth: previousMonth(today(settings)),
-    }),
-  );
+export function runAnnualCheck(settings: Settings): void {
+  const book = openIndexBook(settings);
+  const { years } = judgeArchive(readArchive(book, settings), previousMonth(today(settings)));
   const report = writeAnnualReport(years, sheetLink(book, SheetName.Checklist));
   if (settings.emailReports && report) {
     sendReport(report);

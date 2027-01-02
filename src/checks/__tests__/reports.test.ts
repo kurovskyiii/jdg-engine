@@ -1,17 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 
 import { FEBRUARY, rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
-import { SAMPLE_CATALOG } from '../../catalog/__tests__/sample-catalog.fixtures.ts';
-import { SAMPLE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
-import { buildMonthRecords } from '../build-month-records.ts';
 import type { YearRecord } from '../build-year-records.ts';
 import { findIntegrityProblems } from '../find-integrity-problems.ts';
 import { writeAnnualReport } from '../write-annual-report.ts';
 import { writeMonthlyReport } from '../write-monthly-report.ts';
+import { judgedMonth } from './month-record.fixtures.ts';
 import { yearRecordOf } from './year-record.fixtures.ts';
-
-// Why: long after every due date, so a missing document counts as missing.
-const LONG_AFTER = '2099-01-01';
 
 describe('findIntegrityProblems', () => {
   it('reports files missing, trashed and changed, but not those deleted on purpose', () => {
@@ -66,16 +61,9 @@ describe('findIntegrityProblems', () => {
 });
 
 describe('writeMonthlyReport', () => {
-  const records = buildMonthRecords({
-    catalog: SAMPLE_CATALOG,
-    adjustments: [],
-    months: [
-      '2026-02',
-    ],
-    rows: FEBRUARY,
-    settings: SAMPLE_SETTINGS,
-    today: LONG_AFTER,
-  });
+  const records = [
+    judgedMonth('2026-02', FEBRUARY),
+  ];
 
   it('marks a month without issues OK', () => {
     const report = writeMonthlyReport({
@@ -111,24 +99,19 @@ describe('writeMonthlyReport', () => {
   });
 
   it('leaves out what Adjustments explain', () => {
-    const offset = buildMonthRecords({
-      catalog: SAMPLE_CATALOG,
-      adjustments: [
-        {
-          amount: 1,
-          isShare: false,
-          isStanding: false,
-          month: '2026-01',
-          party: 'ZUS',
-        },
-      ],
-      months: [
-        '2026-02',
-      ],
-      rows: FEBRUARY,
-      settings: SAMPLE_SETTINGS,
-      today: LONG_AFTER,
-    });
+    const offset = [
+      judgedMonth('2026-02', FEBRUARY, {
+        adjustments: [
+          {
+            amount: 1,
+            isShare: false,
+            month: '2026-01',
+            party: 'ZUS',
+            type: 'Overpayment offset',
+          },
+        ],
+      }),
+    ];
 
     expect(
       writeMonthlyReport({
@@ -139,7 +122,7 @@ describe('writeMonthlyReport', () => {
         unchecked: 0,
         unsorted: 0,
       }).body,
-    ).toContain('Issues:\n- ZUS paid 1000.00 + offset 1.00 vs DRA 1000.00');
+    ).toMatch(/Issues:\n- ZUS 1000\.00 for 2026-01: paid 1\.00 too much[^\n]*\n\nChecklist/);
   });
 
   it('counts one issue in the singular', () => {

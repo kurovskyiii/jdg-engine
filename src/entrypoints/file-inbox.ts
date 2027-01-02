@@ -1,7 +1,6 @@
 import { FolderPath } from '../archive/archive-layout.ts';
 import { buildCatalog } from '../catalog/build-catalog.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
-import { formatDocuments, readProfile, takeRulesChange } from '../integrations/documents-sheet.ts';
 import { listFiles, openFolder, openIndexBook } from '../integrations/drive-archive.ts';
 import {
   appendIndexRow,
@@ -11,6 +10,12 @@ import {
   readIndexRows,
 } from '../integrations/index-sheet.ts';
 import { findFile, renameArchived, tidyArchive } from '../integrations/maintain-archive.ts';
+import {
+  formatOwnerSheets,
+  profileOf,
+  readOwnerBook,
+  takeRulesChange,
+} from '../integrations/owner-book.ts';
 import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
 import { knowArchive } from '../planning/know-archive.ts';
 import { planBatch } from '../planning/plan-batch.ts';
@@ -104,7 +109,7 @@ function returnToInbox(settings: Settings, fileIds: readonly string[]): void {
 export function fileInbox(settings: Settings): void {
   const book = openIndexBook(settings);
   if (takeRulesChange(book)) {
-    formatDocuments(book);
+    formatOwnerSheets(book);
     returnUnsorted(settings);
   }
   returnToInbox(settings, findToReread(book, settings));
@@ -114,8 +119,7 @@ export function fileInbox(settings: Settings): void {
     return;
   }
   const read = readInbox(files, settings);
-  const profile = readProfile(book, settings);
-  const catalog = buildCatalog(profile);
+  const catalog = buildCatalog(profileOf(readOwnerBook(book, settings), settings));
   dropIndexRows(book, new Set(read.keys()));
   const planned = planBatch({
     catalog,
@@ -149,5 +153,5 @@ export function fileInbox(settings: Settings): void {
     }
   }
   tidyArchive(book, settings);
-  refreshChecklist(book, profile);
+  refreshChecklist(book, settings);
 }

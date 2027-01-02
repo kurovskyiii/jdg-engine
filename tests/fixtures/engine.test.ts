@@ -19,11 +19,7 @@ import { dropIntoInbox, snapshotOf } from '../support/scenarios.ts';
 type Book = Readonly<Record<string, Value[][] | undefined>>;
 
 describe('the engine on the real Index', () => {
-  const rules = readJsonFixture<Value[][]>('rules.json');
-  const book: Book = {
-    ...readJsonFixture<Book>('book.json'),
-    Documents: rules,
-  };
+  const book = readJsonFixture<Book>('book.json');
   const corpus = readJsonFixture<CorpusFile[]>('corpus.json');
   const recorded = readJsonFixture<Readonly<Record<string, unknown>>>('engine.json');
   const results: Record<string, unknown> = {};
@@ -43,6 +39,7 @@ describe('the engine on the real Index', () => {
         'Adjustments',
         'Log',
         'Documents',
+        'Parties',
       ].map((name) => [
         name,
         structuredClone(book[name] ?? []),
@@ -129,7 +126,8 @@ describe('the engine on the real Index', () => {
           Log: [
             book.Log?.[0] ?? [],
           ],
-          Documents: structuredClone(rules),
+          Documents: structuredClone(book.Documents ?? []),
+          Parties: structuredClone(book.Parties ?? []),
         },
         now: '2026-12-07T14:00:00+01:00',
       });

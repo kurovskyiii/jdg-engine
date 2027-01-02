@@ -1,8 +1,9 @@
 import { SheetName } from '../archive/archive-layout.ts';
+import { Section } from '../archive/section.ts';
+import { Status } from '../archive/status.ts';
 import { yearOf } from '../calendar/month.ts';
 import type { YearRecord } from '../checks/build-year-records.ts';
 import type { DocumentKey, MonthRecord } from '../checks/month-record.ts';
-import { Status } from '../checks/status.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import { firstDayOf } from './month-date.ts';
 import type { Column, Table } from './sheet-table.ts';
@@ -46,6 +47,7 @@ const STATUS_LABELS: Readonly<Partial<Record<Status, string>>> = {
 const MISSING_MARKS: Readonly<Partial<Record<Status, string>>> = {
   [Status.Bad]: '✗',
   [Status.Pending]: '⏳',
+  [Status.Warn]: '✗',
 };
 
 // Why: a formula keeps the cell's number, so a linked amount still sums and keeps its format.
@@ -113,6 +115,18 @@ const tickColumn = ({ label, status, document }: DocumentCell): Column<MonthReco
   width: UPP_WIDTH,
 });
 
+const owedIn =
+  (section: Section) =>
+  ({ ledgers }: MonthRecord): number =>
+    ledgers[section].owed;
+
+const paidIn =
+  (section: Section) =>
+  ({ ledgers }: MonthRecord): number =>
+    ledgers[section].paid;
+
+const offsetOf = ({ ledgers }: MonthRecord): number => ledgers[Section.Zus].explained;
+
 const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>[] => [
   {
     align: Align.Left,
@@ -128,7 +142,7 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
       label: 'Invoice',
       status: 'invoice',
     },
-    ({ income }) => income.invoiced,
+    owedIn(Section.Income),
   ),
   ...(papersLabel === undefined
     ? []
@@ -145,14 +159,16 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
       label: 'Received',
       status: 'received',
     },
-    ({ income }) => income.received,
+    paidIn(Section.Income),
   ),
   {
     background: colored('diff'),
     format: '0.0',
     label: 'Δ %',
-    value: ({ income: { diffPct } }) =>
-      diffPct === undefined ? '' : Math.round(diffPct * TENTHS) / TENTHS,
+    value: ({ ledgers }) => {
+      const { differencePct } = ledgers[Section.Income];
+      return differencePct === undefined ? '' : Math.round(differencePct * TENTHS) / TENTHS;
+    },
     width: NARROW_WIDTH,
   },
   {
@@ -160,8 +176,7 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
     format: MONEY,
     label: 'Expenses',
     value: (record) => {
-      const { total } = record.expenses;
-      const shown = total || missingMark(record, 'expenses');
+      const shown = paidIn(Section.Expenses)(record) || missingMark(record, 'expenses');
       return shown ? linked(record.expensesFolder, shown) : '';
     },
     width: MONEY_WIDTH,
@@ -179,7 +194,7 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
       label: 'DRA',
       status: 'dra',
     },
-    ({ dra }) => dra,
+    owedIn(Section.Zus),
   ),
   tickColumn({
     document: 'upp',
@@ -192,13 +207,13 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
       label: 'ZUS paid',
       status: 'zus',
     },
-    ({ zusPaid }) => zusPaid,
+    paidIn(Section.Zus),
   ),
   {
     background: colored('offset'),
     format: MONEY,
     label: 'Offset',
-    value: ({ offset }) => offset || '',
+    value: (record) => offsetOf(record) || '',
     width: MONEY_WIDTH,
   },
   {
@@ -214,7 +229,7 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
       label: 'PIT-5',
       status: 'pit',
     },
-    ({ pit5 }) => pit5,
+    owedIn(Section.Pit),
   ),
   moneyColumn(
     {
@@ -222,7 +237,7 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
       label: 'PIT paid',
       status: 'pit',
     },
-    ({ pitPaid }) => pitPaid,
+    paidIn(Section.Pit),
   ),
   {
     align: Align.Center,
@@ -242,17 +257,17 @@ const columnsWith = (papersLabel: string | undefined): readonly Column<MonthRow>
 // Why: each total stands under the column it adds up, so it shares the order and the width of the
 // months above.
 const TOTALS: Readonly<Record<string, (record: MonthRecord) => number>> = {
-  Expenses: ({ expenses }) => expenses.total,
-  Invoice: ({ income }) => income.invoiced,
-  Offset: ({ offset }) => offset,
-  'PIT paid': ({ pitPaid }) => pitPaid,
-  Received: ({ income }) => income.received,
-  'ZUS paid': ({ zusPaid }) => zusPaid,
+  Expenses: paidIn(Section.Expenses),
+  Invoice: owedIn(Section.Income),
+  Offset: offsetOf,
+  'PIT paid': paidIn(Section.Pit),
+  Received: paidIn(Section.Income),
+  'ZUS paid': paidIn(Section.Zus),
 };
 
 const YEAR_LABELS: Readonly<Partial<Record<Status, string>>> = {
   ...STATUS_LABELS,
-  [Status.NotApplicable]: 'in progress',
+  [Status.Pending]: 'in progress',
   [Status.Ok]: '✓ closed',
 };
 
@@ -341,19 +356,22 @@ export interface Checklist {
   readonly paperTypes: readonly string[];
   readonly records: readonly MonthRow[];
   readonly unchecked: number;
-  readonly unreadRules: number;
+  readonly unreadRows: number;
   readonly unsorted: number;
   readonly years: readonly YearRecord[];
 }
 
 export function writeChecklistSheet(book: Book, checklist: Checklist): void {
-  const { records, unchecked, unreadRules, unsorted, integrity, checkedAt } = checklist;
+  const { records, unchecked, unreadRows, unsorted, integrity, checkedAt } = checklist;
   const columns = columnsWith(papersLabelOf(checklist.paperTypes));
   const integrityNote =
     integrity === undefined
       ? 'integrity checked on the 21st'
       : `integrity problems: ${integrity.length}`;
-  const rulesNote = unreadRules > 0 ? `Documents rows to correct: ${unreadRules}   ·   ` : '';
+  const rulesNote =
+    unreadRows > 0
+      ? `rows to correct in Parties, Documents or Adjustments: ${unreadRows}   ·   `
+      : '';
   const sheet = clearSheet(book, {
     name: SheetName.Checklist,
     subtitle: `${checkedAt}   ·   unsorted files: ${unsorted}   ·   files to check: ${unchecked}   ·   ${rulesNote}${integrityNote}   ·   ${LEGEND}`,

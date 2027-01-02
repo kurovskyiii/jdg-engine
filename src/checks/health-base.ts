@@ -1,18 +1,19 @@
 import type { Pit5Figures } from '../archive/figures.ts';
+import { Status } from '../archive/status.ts';
 import { previousMonth } from '../calendar/month.ts';
-import { roundToCents } from '../text/parse-money.ts';
-import type { DeclarationFigures } from './declaration-figures.ts';
-import { Status } from './status.ts';
+import type { DeclarationFigures } from '../ledger/declaration-figures.ts';
+import { isSameMoney, roundToCents } from '../text/parse-money.ts';
 
-// Why: the minimum monthly składka zdrowotna on the tax scale, 2025 and 2026; a DRA pays it when
-// the income of the month is lower.
+// Why: the minimum monthly składka zdrowotna on the tax scale, in force from February of its year to
+// the next January; a DRA pays it when the income of the month is lower.
 const HEALTH_MINIMUM_2025 = 314.96;
 const HEALTH_MINIMUM_2026 = 432.54;
+const HEALTH_MINIMUM_2027 = 445.5;
 const HEALTH_MINIMUMS: readonly number[] = [
   HEALTH_MINIMUM_2025,
   HEALTH_MINIMUM_2026,
+  HEALTH_MINIMUM_2027,
 ];
-const CENT = 0.01;
 const YEAR_START = {
   cost: 0,
   inc: 0,
@@ -45,7 +46,7 @@ export function checkHealthBase(period: string, { dra, pit5 }: DeclarationFigure
   }
   const expected = roundToCents(upTo.inc - upTo.soc - (before.inc - before.soc));
   const isOk =
-    Math.abs(declared.healthBase - expected) < CENT ||
+    isSameMoney(declared.healthBase, expected) ||
     (expected < declared.healthBase && HEALTH_MINIMUMS.includes(declared.health));
   return {
     base: declared.healthBase,
