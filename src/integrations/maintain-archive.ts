@@ -57,7 +57,7 @@ export function renameArchived(book: Book, settings: Settings, { folder, from, t
 
 // Why: a file deleted for good is reported by the integrity check, and must not stop the others from
 // being filed.
-function findFile(id: string): GoogleAppsScript.Drive.File | undefined {
+export function findFile(id: string): GoogleAppsScript.Drive.File | undefined {
   try {
     return DriveApp.getFileById(id);
   } catch {

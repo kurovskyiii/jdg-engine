@@ -137,6 +137,28 @@ describe('the engine from an empty Drive', () => {
     expect(fake.sheet('Index')).toHaveLength(8);
   });
 
+  it('processInbox reads anew a document whose row asks for it', () => {
+    const grid = fake.book()?.getSheetByName('Index')?.grid ?? [];
+    const [header = []] = grid;
+    const row = grid.find((cells) =>
+      String(cells[header.indexOf('fileName')]).endsWith('_Acme_Invoice_1-01-2026.pdf'),
+    );
+    if (row) {
+      row[header.indexOf('amount')] = '';
+      row[header.indexOf('status')] = 'again';
+    }
+
+    fake.run('processInbox');
+
+    const [, ...rows] = fake.sheet('Index') ?? [];
+    const invoice = rows.find((cells) =>
+      String(cells[header.indexOf('fileName')]).endsWith('_Acme_Invoice_1-01-2026.pdf'),
+    );
+    expect(invoice?.[header.indexOf('amount')]).toBe(10_000);
+    expect(invoice?.[header.indexOf('status')]).toBe('filed');
+    expect(rows).toHaveLength(7);
+  });
+
   it('monthlyCheck writes the Checklist sheet and mails the result', () => {
     fake.run('monthlyCheck');
 

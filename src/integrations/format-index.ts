@@ -8,6 +8,7 @@ type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 type Sheet = GoogleAppsScript.Spreadsheet.Sheet;
 
 const FIRST_ROW = 2;
+const SHARE = '0.##%';
 const ISO_DATE = /^(\d{4})-(\d\d)-(\d\d)$/;
 const HIDDEN: readonly IndexColumn[] = [
   'added',
@@ -194,7 +195,12 @@ export function formatAdjustments(book: Book): void {
   const count = Math.max(sheet.getLastRow() - 1, 1);
   styleHeader(sheet.getRange(1, 1, 1, AdjustmentColumn.Link));
   sheet.getRange(FIRST_ROW, AdjustmentColumn.Period, count, 1).setNumberFormat('yyyy-mm');
-  sheet.getRange(FIRST_ROW, AdjustmentColumn.Amount, count, 1).setNumberFormat(MONEY);
+  const amounts = sheet.getRange(FIRST_ROW, AdjustmentColumn.Amount, count, 1);
+  amounts.setNumberFormats(
+    amounts.getDisplayValues().map(([shown = '']) => [
+      shown.endsWith('%') ? SHARE : MONEY,
+    ]),
+  );
   sheet.setFrozenRows(1);
   for (const [column, columnWidth] of ADJUSTMENT_WIDTHS) {
     sheet.setColumnWidth(column, columnWidth);

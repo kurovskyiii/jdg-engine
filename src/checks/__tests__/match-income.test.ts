@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 
 import { rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
-import type { IndexRow } from '../../archive/index-row.ts';
+import type { Adjustment, IndexRow } from '../../archive/index-row.ts';
 import { buildCatalog } from '../../catalog/build-catalog.ts';
 import { BARE_SETTINGS } from '../../settings/__tests__/settings.fixtures.ts';
 import { matchIncome } from '../match-income.ts';
@@ -85,19 +85,40 @@ describe('the income of any number of clients', () => {
     }
   });
 
-  it('reports a difference until it is how this client always pays', () => {
-    const short = (month: string) => [
+  it('reports a difference however often it comes, until it is written down', () => {
+    const rows = [
+      '2026-01',
+      '2026-02',
+      '2026-03',
+      '2026-04',
+    ].flatMap((month) => [
       invoice('Acme', `${month}-01`, 1000),
-      payment('Acme', `${month}-15`, 890),
-    ];
-    const twice = incomeOf(...short('2026-01'), ...short('2026-02'));
-    const thrice = incomeOf(...short('2026-01'), ...short('2026-02'), ...short('2026-03'));
-
-    expect(twice('2026-02').unusual).toEqual([
-      'received 11.0% less than the invoice Acme 1000.00 (2026-02-01)',
+      payment('Acme', `${month}-15`, month === '2026-04' ? 950 : 890),
     ]);
-    expect(thrice('2026-01').unusual).toEqual([]);
-    expect(thrice('2026-01').diffPct).toBeCloseTo(-11);
+    const standing = (month: string, amount: number): Adjustment => ({
+      amount,
+      isShare: true,
+      isStanding: true,
+      month,
+      party: 'Acme',
+    });
+    const explained = matchIncome({
+      adjustments: [
+        standing('2026-02', 0.11),
+        standing('2026-04', 0.05),
+      ],
+      catalog,
+      rows,
+    });
+
+    expect(incomeOf(...rows)('2026-03').unusual).toEqual([
+      'received 11.0% less than expected for the invoice Acme 1000.00 (2026-03-01), explain it in Adjustments',
+    ]);
+    expect(explained('2026-01').unusual).toHaveLength(1);
+    expect(explained('2026-02').unusual).toEqual([]);
+    expect(explained('2026-02').diffPct).toBeCloseTo(-11);
+    expect(explained('2026-02').fee).toBe(0);
+    expect(explained('2026-04').unusual).toEqual([]);
   });
 
   it('reports money above the invoice and money without one', () => {
@@ -108,7 +129,7 @@ describe('the income of any number of clients', () => {
     )('2026-01');
 
     expect(income.unusual).toEqual([
-      'received 10.0% more than the invoice Acme 1000.00 (2026-01-10)',
+      'received 10.0% more than expected for the invoice Acme 1000.00 (2026-01-10), explain it in Adjustments',
     ]);
     expect(income.strays).toEqual([
       'no invoice for the payment Blue-Door 50.00 (2026-01-16)',

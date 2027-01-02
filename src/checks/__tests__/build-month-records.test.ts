@@ -122,6 +122,8 @@ describe('buildMonthRecords', () => {
       [
         {
           amount: 400,
+          isShare: false,
+          isStanding: false,
           month: '2026-01',
           party: 'ZUS',
         },
@@ -142,6 +144,8 @@ describe('buildMonthRecords', () => {
     const record = monthOf(short, '2026-02', [
       {
         amount: 20,
+        isShare: false,
+        isStanding: false,
         month: '2026-02',
         party: 'Acme',
       },
@@ -164,7 +168,7 @@ describe('buildMonthRecords', () => {
 
     expect(record.statuses.diff).toBe(Status.Warn);
     expect(record.issues).toEqual([
-      'received 20.0% less than the invoice Acme 10000.00 (2026-02-01)',
+      'received 20.0% less than expected for the invoice Acme 10000.00 (2026-02-01), explain it in Adjustments',
     ]);
   });
 

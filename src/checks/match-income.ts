@@ -11,10 +11,6 @@ import { checkIsForeign, settleInvoices } from './settle-invoices.ts';
 const PERCENT = 100;
 // Why: a fee or a rounding moves a difference a little.
 const TOLERANCE_PCT = 0.2;
-// Why: once is a mistake and twice may be a coincidence, while a difference seen three times is how
-// this client pays: a tax withheld abroad, a fee of his bank.
-const USUAL_FROM = 3;
-
 export interface MonthIncome {
   // Why: the money that came in the month, whatever month it was invoiced in.
   readonly cash: number;
@@ -44,16 +40,31 @@ export const describeRow = (row: IndexRow): string =>
 interface Paid {
   readonly diffPct: number;
   readonly settlement: Settlement;
+  readonly unexplainedPct: number;
 }
 
 // Why: the books are in zloty, so an invoice in another currency is worth what was paid for it.
 const invoicedFor = ({ invoice, received }: Settlement): number =>
   checkIsForeign(invoice) ? received : (invoice.amount ?? 0);
 
-const checkIsNear = (one: number, other: number): boolean => Math.abs(one - other) <= TOLERANCE_PCT;
+const describeDifference = ({ settlement: { invoice }, unexplainedPct }: Paid): string =>
+  `received ${Math.abs(unexplainedPct).toFixed(1)}% ${unexplainedPct < 0 ? 'less' : 'more'} than expected for the invoice ${describeRow(invoice)}, explain it in Adjustments`;
 
-const describeDifference = ({ diffPct, settlement: { invoice } }: Paid): string =>
-  `received ${Math.abs(diffPct).toFixed(1)}% ${diffPct < 0 ? 'less' : 'more'} than the invoice ${describeRow(invoice)}`;
+// Why: what a client always keeps back is written down once, and a later entry replaces it, as when
+// the rate of a tax changes; nothing is taken for granted because it happened before.
+function standingFor(adjustments: readonly Adjustment[], invoice: IndexRow): Adjustment[] {
+  const [latest] = adjustments
+    .filter(
+      ({ isStanding, month, party }) =>
+        isStanding && party === invoice.party && month <= monthOf(invoice.date),
+    )
+    .sort((one, other) => other.month.localeCompare(one.month));
+  return latest
+    ? [
+        latest,
+      ]
+    : [];
+}
 
 export function matchIncome({
   adjustments,
@@ -64,29 +75,31 @@ export function matchIncome({
     rows.filter((row) => checkCounts(catalog.kindOf(row), money, Section.Income));
   const payments = counted(Money.Paid);
   const { settlements, strays } = settleInvoices(counted(Money.Due), payments);
+  const explainedBy = (some: readonly Adjustment[], { amount: invoiced = 0 }: IndexRow): number =>
+    sumOf(some.map(({ amount, isShare }) => (isShare ? amount * invoiced : amount)));
   const feeOf = ({ invoice }: Settlement): number =>
-    sumOf(
-      adjustments
-        .filter(({ month, party }) => party === invoice.party && month === monthOf(invoice.date))
-        .map(({ amount }) => amount),
+    explainedBy(
+      adjustments.filter(
+        ({ isStanding, month, party }) =>
+          !isStanding && party === invoice.party && month === monthOf(invoice.date),
+      ),
+      invoice,
     );
   const paid: Paid[] = settlements
     .filter((settlement) => settlement.payments.length > 0 && !checkIsForeign(settlement.invoice))
     .map((settlement) => {
-      const amount = settlement.invoice.amount ?? 0;
+      const { invoice, received } = settlement;
+      const shareOf = (difference: number): number =>
+        invoice.amount ? (difference / invoice.amount) * PERCENT : 0;
+      const difference = received + feeOf(settlement) - (invoice.amount ?? 0);
       return {
-        diffPct: amount
-          ? ((settlement.received + feeOf(settlement) - amount) / amount) * PERCENT
-          : 0,
+        diffPct: shareOf(difference),
         settlement,
+        unexplainedPct: shareOf(
+          difference + explainedBy(standingFor(adjustments, invoice), invoice),
+        ),
       };
     });
-  const checkIsUsual = ({ diffPct, settlement: { invoice } }: Paid): boolean =>
-    checkIsNear(diffPct, 0) ||
-    paid.filter(
-      (other) =>
-        other.settlement.invoice.party === invoice.party && checkIsNear(other.diffPct, diffPct),
-    ).length >= USUAL_FROM;
   return (month) => {
     const inMonth = settlements.filter(({ invoice }) => monthOf(invoice.date) === month);
     const paidInMonth = paid.filter(({ settlement }) => inMonth.includes(settlement));
@@ -126,7 +139,9 @@ export function matchIncome({
       unpaid: inMonth
         .filter((settlement) => settlement.payments.length === 0)
         .map(({ invoice }) => invoice),
-      unusual: paidInMonth.filter((item) => !checkIsUsual(item)).map(describeDifference),
+      unusual: paidInMonth
+        .filter(({ unexplainedPct }) => Math.abs(unexplainedPct) > TOLERANCE_PCT)
+        .map(describeDifference),
     };
   };
 }

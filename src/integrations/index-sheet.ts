@@ -1,7 +1,9 @@
 import type { IndexColumn } from '../archive/archive-layout.ts';
 import { INDEX_COLUMNS, SheetName } from '../archive/archive-layout.ts';
+import { EntryStatus } from '../archive/entry-status.ts';
 import { readFigures, writeFigures } from '../archive/figures-json.ts';
 import type { Adjustment, IndexRow } from '../archive/index-row.ts';
+import { parseAdjustments } from '../archive/parse-adjustments.ts';
 import { checkIsSameGroupName } from '../planning/check-is-same-group-name.ts';
 import type { PlannedFile, Rename } from '../planning/plan-entry.ts';
 import type { Settings } from '../settings/settings.ts';
@@ -10,7 +12,6 @@ type Book = GoogleAppsScript.Spreadsheet.Spreadsheet;
 type Sheet = GoogleAppsScript.Spreadsheet.Sheet;
 type Cell = unknown;
 
-const MONTH_LENGTH = 7;
 const NOTE_SEPARATOR = '; ';
 
 export class MissingSheetError extends Error {
@@ -172,15 +173,23 @@ export function writeColumn(
 
 export const cellOf = (row: readonly Cell[], name: IndexColumn): Cell => row[columnOf(name)];
 
+// Why: a month typed into a cell becomes a day, shown in whatever order the sheet likes, while a share
+// is told from a sum only by how it is shown.
 export function readAdjustments(book: Book, { timeZone }: Settings): Adjustment[] {
-  const sheet = book.getSheetByName(SheetName.Adjustments);
-  if (!sheet) {
-    return [];
-  }
-  const rows: Cell[][] = sheet.getDataRange().getValues();
-  return rows.slice(1).map(([period, party, , amount]) => ({
-    amount: Number(amount) || 0,
-    month: formatCell(period, timeZone, 'yyyy-MM').slice(0, MONTH_LENGTH),
-    party: textOf(party),
-  }));
+  const range = book.getSheetByName(SheetName.Adjustments)?.getDataRange();
+  const values: Cell[][] = range?.getValues() ?? [];
+  const shown = range?.getDisplayValues() ?? [];
+  return parseAdjustments(
+    shown.map(([, ...cells], index) => [
+      formatCell(values[index]?.[0], timeZone, 'yyyy-MM'),
+      ...cells,
+    ]),
+  );
 }
+
+// Why: the owner asks for a document to be read anew right in its row, so nobody has to look for the
+// file.
+export const findToReread = (book: Book, settings: Settings): string[] =>
+  readIndexRows(book, settings)
+    .filter(({ status }) => status === EntryStatus.Again)
+    .map(({ fileId }) => fileId);

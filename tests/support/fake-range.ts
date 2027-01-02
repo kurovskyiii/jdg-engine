@@ -15,6 +15,7 @@ const FORMAT_METHODS = [
   'setFontWeight',
   'setHorizontalAlignment',
   'setNumberFormat',
+  'setNumberFormats',
   'setVerticalAlignment',
   'setWrap',
 ] as const;

@@ -116,6 +116,8 @@ describe('writeMonthlyReport', () => {
       adjustments: [
         {
           amount: 1,
+          isShare: false,
+          isStanding: false,
           month: '2026-01',
           party: 'ZUS',
         },

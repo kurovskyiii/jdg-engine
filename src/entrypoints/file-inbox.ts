@@ -6,10 +6,11 @@ import { listFiles, openFolder, openIndexBook } from '../integrations/drive-arch
 import {
   appendIndexRow,
   dropIndexRows,
+  findToReread,
   logAction,
   readIndexRows,
 } from '../integrations/index-sheet.ts';
-import { renameArchived, tidyArchive } from '../integrations/maintain-archive.ts';
+import { findFile, renameArchived, tidyArchive } from '../integrations/maintain-archive.ts';
 import { checkIsScan, readDocumentText, sha256Of } from '../integrations/read-document-text.ts';
 import { knowArchive } from '../planning/know-archive.ts';
 import { planBatch } from '../planning/plan-batch.ts';
@@ -90,12 +91,23 @@ function returnUnsorted(settings: Settings): void {
   }
 }
 
+function returnToInbox(settings: Settings, fileIds: readonly string[]): void {
+  for (const file of fileIds.flatMap((id) => findFile(id) ?? [])) {
+    file.moveTo(
+      openFolder(settings, {
+        path: FolderPath.Inbox,
+      }),
+    );
+  }
+}
+
 export function fileInbox(settings: Settings): void {
   const book = openIndexBook(settings);
   if (takeRulesChange(book)) {
     formatDocuments(book);
     returnUnsorted(settings);
   }
+  returnToInbox(settings, findToReread(book, settings));
   const files = takeInbox(settings);
   if (files.length === 0) {
     redrawIfStale(settings);

@@ -17,8 +17,12 @@ export interface IndexRow {
   readonly status: string;
 }
 
+// Why: a known difference is a sum or a share of the invoice, of one month or of every month from the
+// one it began in, such as a tax withheld abroad.
 export interface Adjustment {
   readonly amount: number;
+  readonly isShare: boolean;
+  readonly isStanding: boolean;
   readonly month: string;
   readonly party: string;
 }

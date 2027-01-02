@@ -1,5 +1,6 @@
 export enum EntryStatus {
   Filed = 'filed',
+  Again = 'again',
   Check = 'check',
   Unsorted = 'unsorted',
   Duplicate = 'duplicate',

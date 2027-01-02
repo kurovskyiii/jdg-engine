@@ -68,7 +68,10 @@ const checkIsReadableDeclaration = (row: IndexRow): boolean =>
 const adjusted = (adjustments: readonly Adjustment[], party: string, month: string): number =>
   roundToCents(
     adjustments
-      .filter((adjustment) => adjustment.party === party && adjustment.month === month)
+      .filter(
+        (adjustment) =>
+          !adjustment.isStanding && adjustment.party === party && adjustment.month === month,
+      )
       .reduce((sum, { amount }) => sum + amount, 0),
   );
 

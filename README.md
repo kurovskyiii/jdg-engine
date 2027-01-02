@@ -7,7 +7,8 @@ and checks them every month and every year.
   `<date>_<party>_<type>[_<number>][_for-<period>][_<variant>]` and moved to the folder of the period it settles:
   `Periods/<year>/<month>/<Income|Expenses|ZUS|PIT>`, `Periods/<year>/Annual`, `Company/…` or `Contracts/<party>`.
   Confirmations (UPP, UPO), XML twins and copies take the name of their declaration. Unrecognised files wait in `_Unsorted`.
-  Any file moved back to `_Inbox`, from there or from its folder, is read and filed again.
+  Any file moved back to `_Inbox`, from there or from its folder, is read and filed again, and so is one whose `status` in
+  the `Index` is set to `again`.
 - **Type folders.** Once a folder of `Contracts` or `Company` holds more than 5 documents of one type, they move to a
   folder named after it, such as `Contracts/<party>/Acts`, and later ones go straight there.
 - **To check.** A field is either read or doubted, never guessed in silence: a document whose date, amount, period or
@@ -17,8 +18,8 @@ and checks them every month and every year.
 - **Index.** Every file gets a row in the `Index` sheet of `JDG/_System/JDG Index`, with its checksum.
 - **Income.** A client is whoever an invoice was written to, and there may be any number of them. Every invoice looks for
   its payment: in full, short, in parts or together with others. It is late five days after its payment term, or on the
-  21st of the next month without one. A payment that differs from its invoice is reported, until the same client has
-  paid with the same difference three times: then that is how he pays.
+  21st of the next month without one. A payment that differs from its invoice is reported
+  until the `Adjustments` explain it.
 - **Monthly check** (21st). Your invoices and their payments, your own monthly documents, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
   income, and the integrity of every archived file.
@@ -30,7 +31,16 @@ and checks them every month and every year.
   yearly documents, each after its deadline. Result in the year rows of the
   `Checklist` sheet; e-mail only when something is overdue.
 
-Known differences (a bank fee, a ZUS offset) go into the `Adjustments` sheet: `period`, `party`, `type`, `amount`, `comment`.
+Known differences go into the `Adjustments` sheet, so that nothing is taken for granted because it happened before:
+
+| period | party | type | amount |
+|---|---|---|---|
+| `2026-08` | `Acme` | `Bank fee` | `20.00` |
+| `2026-06` | `ZUS` | `Overpayment offset` | `944.88` |
+| `from 2025-11` | `Acme` | `Tax withheld abroad` | `11%` |
+
+The amount is what was not received or not paid: a sum, or a share of the invoice with `%`. A period with `from` holds
+for every later month, until another row with `from` replaces it.
 
 Recognised documents:
 
