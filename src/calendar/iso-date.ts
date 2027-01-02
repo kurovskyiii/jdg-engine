@@ -10,7 +10,7 @@ export const DatePattern = {
   dayMonthYear: /(?<d>\d\d)[.\-/](?<m>\d\d)[.\-/](?<y>20\d\d)/,
   dayMonthWordYear: /(?<d>\d{1,2})\s(?<mn>[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźżА-Яа-яІіЇїЄє]+)\s(?<y>20\d\d)/,
   delivered: /Data dor[eę]czenia:? (?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)/,
-  filledIn: /Data wype[lł]nienia \(dd\/mm\/rrrr\) (?<d>\d\d)\/(?<m>\d\d)\/(?<y>20\d\d)/,
+  filledIn: /Data (?:wype[lł]nienia|nadania) \(dd\/mm\/rrrr\) (?<d>\d\d)\/(?<m>\d\d)\/(?<y>20\d\d)/,
   yearMonthDay: /(?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)/,
 } as const;
 

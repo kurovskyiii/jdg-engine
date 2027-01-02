@@ -1,5 +1,5 @@
 // A copy of a real archive, kept out of the repository: JDG_FIXTURES names a folder with corpus.json,
-// audit.json, plan.csv, book.json, engine.json and jdg.env.
+// audit.json, plan.csv, book.json, engine.json, drive.json and jdg.env.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 

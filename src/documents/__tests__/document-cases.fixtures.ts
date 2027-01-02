@@ -82,6 +82,22 @@ const ZUS_DECLARATIONS: readonly Case[] = [
     },
   ],
   [
+    'a DRA of a month of contribution holiday, with its base in the RCA',
+    {
+      ext: 'xml',
+      text: KEDU('01')
+        .replace(/<X>.*?<\/X> /, '')
+        .replace('</KEDU>', '<ZUSRCA><X><p5>1441.80</p5></X></ZUSRCA></KEDU>'),
+    },
+    {
+      amount: 1000,
+      data: undefined,
+      doubts: [],
+      period: '2026-01',
+      rule: 'ZUS_DRA_KEDU_XML',
+    },
+  ],
+  [
     'a DRA correction',
     {
       ext: 'xml',
@@ -229,6 +245,17 @@ const ZUS_REGISTRATION: readonly Case[] = [
     {
       ext: 'pdf',
       text: 'ZUS ZUA ZGŁOSZENIE DO UBEZPIECZEŃ Data wypełnienia (dd/mm/rrrr) 06/04/2026',
+    },
+    {
+      date: '2026-04-06',
+      rule: 'ZUS_ZUA',
+    },
+  ],
+  [
+    'a registration whose first date is left empty',
+    {
+      ext: 'pdf',
+      text: 'ZUS ZUA ZGŁOSZENIE DO UBEZPIECZEŃ 03. Data nadania (dd/mm/rrrr) 04. Nalepka "R" / / 01. Data nadania (dd/mm/rrrr) 0 6 / 0 4 / 2 0 2 6 Oświadczam',
     },
     {
       date: '2026-04-06',
@@ -976,6 +1003,20 @@ const PAYMENTS: readonly Case[] = [
     },
     {
       amount: -500,
+      date: '2026-03-15',
+      party: 'ZUS',
+      period: '2026-02',
+      rule: 'BANK_STATEMENT_ITEM',
+    },
+  ],
+  [
+    'a statement item whose sum Drive reads last of all',
+    {
+      ext: 'pdf',
+      text: 'Print-out date: 2026-03-16 Transaction date 2026-03-15 Booking date 2026-03-15 PRZELEW NA RACHUNEK ZUS From account: 1 JAN KOWALSKI To account: 2 Zakład Ubezpieczeń Społecznych Reference: ZUS 03.2026 -1 500,00 PLN The document is a printout',
+    },
+    {
+      amount: -1500,
       date: '2026-03-15',
       party: 'ZUS',
       period: '2026-02',

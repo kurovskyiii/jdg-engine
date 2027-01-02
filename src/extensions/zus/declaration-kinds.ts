@@ -65,7 +65,7 @@ const keduXml: DocumentForm = {
         /data_utworzenia_KEDU>(?<y>20\d\d)-(?<m>\d\d)-(?<d>\d\d)/,
       ]),
       doubts:
-        data === undefined || total === undefined
+        total === undefined
           ? [
               'declared amounts not read',
             ]

@@ -206,7 +206,7 @@ Tests run with `bun test`:
 - `tests/e2e` — the built `Code.gs` in an in-memory Apps Script (`tests/support`), from `setup` on an empty Drive to
   the reports.
 - `tests/fixtures` — the same on a copy of a real archive, run by `bun run fixtures` with `JDG_FIXTURES` naming a
-  folder with `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json` and `jdg.env`. Such data stays out
+  folder with `corpus.json`, `audit.json`, `plan.csv`, `book.json`, `engine.json`, `drive.json` and `jdg.env`. Such data stays out
   of the repository. After an intended change of output, record it again with `JDG_RECORD=1`.
 
 ## License
