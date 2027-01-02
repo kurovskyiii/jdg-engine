@@ -70,6 +70,12 @@ export const FILED_CASES: readonly FiledCase[] = [
     title: 'a DRA whose amounts cannot be read',
   },
   {
+    ext: 'xml',
+    path: 'Periods/2026/01/ZUS/2026-02-14_ZUS_DRA_for-2026-01.xml',
+    text: '<KEDU><ZUSDRA wersja="1"> <I> <p1>6</p1> <p2> <p1>01</p1> <p2>2026-01</p2> </p2> </I> <IX> <p1>0.00</p1> <p2>432.54</p2> </IX> <XIII> <p1>2026-02-14</p1> </XIII> </ZUSDRA><ZUSRCA></ZUSRCA></KEDU>',
+    title: 'a DRA of a month of contribution holiday, whose base stands in its RCA',
+  },
+  {
     ext: 'pdf',
     path: 'Periods/2026/Annual/2029-02-10_US_PIT-36_for-2026.pdf',
     text: '1 2 3 4 5 6 7 8 9 0 abc90389 2 0 2 6 URZĄD PIT-36 (33) Poświadczenie Odbioru 2029-02-10T10:00:00',

@@ -92,7 +92,6 @@ const ZUS_DECLARATIONS: readonly Case[] = [
     {
       amount: 1000,
       data: undefined,
-      doubts: [],
       period: '2026-01',
       rule: 'ZUS_DRA_KEDU_XML',
     },
