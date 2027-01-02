@@ -119,14 +119,15 @@ export function fileInbox(settings: Settings): void {
     return;
   }
   const read = readInbox(files, settings);
-  const catalog = buildCatalog(profileOf(readOwnerBook(book, settings), settings));
+  const profile = profileOf(readOwnerBook(book, settings), settings);
   dropIndexRows(book, new Set(read.keys()));
   const planned = planBatch({
-    catalog,
+    catalog: buildCatalog(profile),
     documents: [
       ...read.values(),
     ].map(([, document]) => document),
-    known: knowArchive(readIndexRows(book, settings), catalog),
+    known: knowArchive(readIndexRows(book, settings)),
+    parties: profile.parties,
   });
   for (const { renameKnown } of planned) {
     if (renameKnown) {

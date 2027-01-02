@@ -1,10 +1,13 @@
 // Every file of the real archive, and every month of it arriving in the inbox, is filed exactly as
 // plan.csv records. After an intended change: JDG_RECORD=1.
+
 import { describe, expect, it } from 'bun:test';
 
+import { rowOf } from '../../src/archive/__tests__/index-row.fixtures.ts';
+import { checkIsArchived } from '../../src/archive/entry-status.ts';
 import { buildCatalog, typesWithMoney } from '../../src/catalog/build-catalog.ts';
 import { planBatch } from '../../src/planning/plan-batch.ts';
-import type { KnownArchive, KnownInvoice } from '../../src/planning/plan-entry.ts';
+import type { KnownArchive } from '../../src/planning/plan-entry.ts';
 import { parseDocuments } from '../../src/settings/parse-documents.ts';
 import { parseParties } from '../../src/settings/parse-parties.ts';
 import { parseSettings } from '../../src/settings/settings.ts';
@@ -43,12 +46,10 @@ describe('the real archive', () => {
   const corpus = readJsonFixture<CorpusFile[]>('corpus.json');
   const expected = readCsv(readFixture('plan.csv'));
   const nothingKnown: KnownArchive = {
-    declarations: [],
     groups: new Map(),
     hashes: new Map(),
-    invoices: [],
-    paid: new Set(),
     paths: new Set(),
+    rows: [],
   };
 
   it('every file gets its recorded name, folder and data', () => {
@@ -57,6 +58,7 @@ describe('the real archive', () => {
         catalog,
         documents: corpusDocuments(corpus),
         known: nothingKnown,
+        parties,
       }),
     );
 
@@ -69,18 +71,12 @@ describe('the real archive', () => {
   it.each(MONTHS)('a month arriving in the inbox gets the same names: %s', (month) => {
     const prefix = `Activity/Monthly/${month}/`;
     const archived = expected.filter(({ old }) => !old.startsWith(prefix));
-    const invoices: KnownInvoice[] = archived.flatMap((row) =>
-      /Invoice|Proforma/.test(row.new) && row.amount
-        ? [
-            {
-              amount: Number(row.amount),
-              currency: undefined,
-              date: row.date,
-              party: row.new.split('/').pop()?.split('_')[1] ?? '',
-            },
-          ]
-        : [],
-    );
+    const filed = planBatch({
+      catalog,
+      documents: corpusDocuments(corpus.filter(({ path }) => !path.startsWith(prefix))),
+      known: nothingKnown,
+      parties,
+    });
     const hashes = new Map(
       archived.flatMap((row) => {
         const file = corpus.find(({ path }) => path === row.old);
@@ -95,12 +91,24 @@ describe('the real archive', () => {
       }),
     );
     const known: KnownArchive = {
-      declarations: [],
       groups: new Map(),
       hashes,
-      invoices,
-      paid: new Set(),
       paths: new Set(archived.map((row) => row.new)),
+      rows: filed
+        .filter(({ status }) => checkIsArchived(status))
+        .map((file) =>
+          rowOf({
+            ...file,
+            currency: file.currency ?? '',
+            date: file.date ?? '',
+            docType: file.docType ?? '',
+            due: file.due ?? '',
+            fileId: file.id,
+            group: file.group ?? '',
+            party: file.party ?? '',
+            period: file.period ?? '',
+          }),
+        ),
     };
     const documents = corpusDocuments(
       corpus.filter(({ path }) => path.startsWith(prefix)),
@@ -111,6 +119,7 @@ describe('the real archive', () => {
       catalog,
       documents,
       known,
+      parties,
     });
 
     expect(

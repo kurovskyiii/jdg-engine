@@ -7,7 +7,7 @@ import type { Ledger, LedgerMonth } from '../ledger/build-ledger.ts';
 import { readDeclarationFigures } from '../ledger/declaration-figures.ts';
 import type { Wait } from '../settings/rules.ts';
 import { Every } from '../settings/rules.ts';
-import { roundToCents } from '../text/parse-money.ts';
+import { roundToCents, showMoney } from '../text/parse-money.ts';
 import type { Outcome } from './expectations.ts';
 import {
   checkIsPaper,
@@ -68,7 +68,7 @@ const outcomeStatus = (outcomes: readonly Outcome[]): Status =>
 const describeHealth = (health: HealthBase): string[] =>
   health.status === Status.Warn
     ? [
-        `health base in DRA ${health.base.toFixed(2)} ≠ income of ${health.incomeMonth} ${health.expected.toFixed(2)}`,
+        `health base in DRA ${showMoney(health.base)} ≠ income of ${health.incomeMonth} ${showMoney(health.expected)}`,
       ]
     : [];
 
@@ -81,7 +81,7 @@ const explainedBy = ({ debts }: LedgerMonth): string[] => [
   ...new Set(
     debts.flatMap(({ adjustments, debt }) =>
       adjustments.map(({ amount, isShare, type }) => {
-        const shown = isShare ? `${roundToCents(amount * PERCENT)}%` : amount.toFixed(2);
+        const shown = isShare ? `${roundToCents(amount * PERCENT)}%` : showMoney(amount);
         return `${debt.party}: ${type} ${shown} ${EXPLAINED}`;
       }),
     ),

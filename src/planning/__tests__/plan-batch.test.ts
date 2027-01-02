@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 
+import { rowOf } from '../../archive/__tests__/index-row.fixtures.ts';
 import { EntryStatus } from '../../archive/entry-status.ts';
 import { buildCatalog } from '../../catalog/build-catalog.ts';
 import {
@@ -16,11 +17,9 @@ import type { KnownArchive, PlannedFile } from '../plan-entry.ts';
 
 const catalog = buildCatalog(SAMPLE_SETTINGS);
 const NOTHING_KNOWN: KnownArchive = {
-  declarations: [],
   groups: new Map(),
   hashes: new Map(),
-  invoices: [],
-  paid: new Set(),
+  rows: [],
   paths: new Set(),
 };
 
@@ -35,6 +34,7 @@ const plan = (
       ...NOTHING_KNOWN,
       ...known,
     },
+    parties: [],
   });
 
 const documentOf = (
@@ -231,20 +231,21 @@ describe('planBatch', () => {
         }),
       ],
       {
-        invoices: [
-          {
+        rows: [
+          rowOf({
             amount: 5,
-            currency: 'PLN',
             date: '2026-01-01',
+            docType: 'Invoice',
+            folder: 'Periods/2026/01/Income',
             party: 'Office',
-          },
+          }),
         ],
       },
     );
 
     expect(matched?.party).toBe('Acme');
     expect(matched?.notes).toEqual([
-      'payee matched by amount to Acme invoice',
+      'party of the document it pays: Acme',
     ]);
     expect(unmatched?.party).toBe('SOME-BANK');
   });

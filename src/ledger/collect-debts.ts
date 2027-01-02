@@ -2,12 +2,13 @@ import type { IndexRow } from '../archive/index-row.ts';
 import { Section } from '../archive/section.ts';
 import { checkIsConfirmationOrCopy, checkIsCorrection } from '../archive/variant.ts';
 import { addDays, deadlineOf, MONTH_CLOSES } from '../calendar/deadline.ts';
-import { monthOf, nextMonth } from '../calendar/month.ts';
+import { checkIsMonth, monthOf, nextMonth } from '../calendar/month.ts';
 import { checkCounts } from '../documents/accounting.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import { Money } from '../documents/document-kind.ts';
 import { valueFor } from '../settings/read-cells.ts';
 import type { KeptBack, Party } from '../settings/rules.ts';
+import { checkIsXml } from '../text/extension-of.ts';
 import { roundToCents } from '../text/parse-money.ts';
 import type { Debt } from './debt.ts';
 import { readDeclarationFigures } from './declaration-figures.ts';
@@ -21,8 +22,6 @@ const PUBLIC = [
   Section.Zus,
   Section.Pit,
 ] as const;
-const MONTH = /^20\d\d-\d\d$/;
-const XML = /\.xml$/i;
 // Why: the bank may take a few days past the term printed on an invoice.
 const GRACE_DAYS = 5;
 
@@ -80,12 +79,16 @@ function applyCorrections(
 
 const byDate = (one: Declared, other: Declared): number => one.date.localeCompare(other.date);
 
-function tradeDebts(rows: readonly IndexRow[], catalog: Catalog, ledger: Section): Declared[] {
-  const counted = (money: Money): Declared[] =>
+const invoicesOf =
+  (rows: readonly IndexRow[], catalog: Catalog, ledger: Section) =>
+  (money: Money): Declared[] =>
     rows
       .filter((row) => checkCounts(catalog.kindOf(row), money, ledger))
       .map(ofInvoice(ledger))
       .sort(byDate);
+
+function tradeDebts(rows: readonly IndexRow[], catalog: Catalog, ledger: Section): Declared[] {
+  const counted = invoicesOf(rows, catalog, ledger);
   return applyCorrections(counted(Money.Due), counted(Money.Corrected));
 }
 
@@ -102,7 +105,7 @@ function declaredAmount(rows: readonly IndexRow[], total: number | undefined): n
           row,
         ],
   );
-  const last = amounts.findLast(({ fileName }) => XML.test(fileName)) ?? amounts.at(-1);
+  const last = amounts.findLast(checkIsXml) ?? amounts.at(-1);
   return last?.amount;
 }
 
@@ -119,7 +122,7 @@ function publicDebts(rows: readonly IndexRow[], catalog: Catalog, ledger: Sectio
     .filter(
       (row) =>
         checkCounts(catalog.kindOf(row), Money.Due, ledger) &&
-        MONTH.test(row.period) &&
+        checkIsMonth(row.period) &&
         !checkIsConfirmationOrCopy(row),
     )
     .sort((one, other) => one.date.localeCompare(other.date));
@@ -127,23 +130,25 @@ function publicDebts(rows: readonly IndexRow[], catalog: Catalog, ledger: Sectio
   const { dra } = readDeclarationFigures(rows);
   return [
     ...new Set(declared.map(({ period }) => period)),
-  ].map((period) => {
-    const documents = declared.filter((row) => row.period === period);
-    return {
-      amount: raisedAmount(
-        declaredAmount(documents, ledger === Section.Zus ? dra.get(period)?.total : undefined),
-        filed.filter((row) => row.period === period && checkIsCorrection(row)),
-      ),
-      currency: '',
-      date: documents[0]?.date ?? '',
-      deadline: deadlineOf(period, MONTH_CLOSES),
-      documents,
-      ledger,
-      month: nextMonth(period),
-      party: documents[0]?.party ?? '',
-      period,
-    };
-  });
+  ]
+    .sort()
+    .map((period) => {
+      const documents = declared.filter((row) => row.period === period);
+      return {
+        amount: raisedAmount(
+          declaredAmount(documents, ledger === Section.Zus ? dra.get(period)?.total : undefined),
+          filed.filter((row) => row.period === period && checkIsCorrection(row)),
+        ),
+        currency: '',
+        date: documents[0]?.date ?? '',
+        deadline: deadlineOf(period, MONTH_CLOSES),
+        documents,
+        ledger,
+        month: nextMonth(period),
+        party: documents[0]?.party ?? '',
+        period,
+      };
+    });
 }
 
 // Why: a later row of a party replaces the one before, as when the rate of a tax changes.
@@ -173,3 +178,10 @@ export function collectDebts(
     };
   });
 }
+
+export const collectQuotes = (rows: readonly IndexRow[], catalog: Catalog): Debt[] =>
+  TRADE.flatMap((ledger) => invoicesOf(rows, catalog, ledger)(Money.Quoted)).map((quote) => ({
+    ...quote,
+    isKeptRounded: false,
+    keptBack: 0,
+  }));

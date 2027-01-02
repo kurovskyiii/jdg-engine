@@ -20,7 +20,8 @@ and checks them every month and every year.
   its payment by one set of rules, for clients, shops, ZUS and the tax office alike: in full, in parts, several at once,
   short, too much or given back. A correction changes the invoice it corrects. An invoice is late five days after its
   payment term, and everything without a term after the 20th of the next month. Whatever differs is reported until
-  [you explain it](#what-only-you-know).
+  [you explain it](#what-only-you-know). A card hides the shop, so such a payment takes its name from the invoice of
+  the same sum, even one that comes later.
 - **Monthly check** (21st). Your invoices and their payments, your own monthly documents, DRA and its UPP, ZUS payment against the DRA, PIT-5
   and its payment, the invoice and the payment of every expense, the health-contribution base against last month's
   income, and the integrity of every archived file.

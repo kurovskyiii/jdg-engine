@@ -1,6 +1,6 @@
 import type { EntryStatus } from '../archive/entry-status.ts';
 import type { Figures } from '../archive/figures.ts';
-import type { Section } from '../archive/section.ts';
+import type { IndexRow } from '../archive/index-row.ts';
 import type { Classification, Confidence } from '../documents/document-kind.ts';
 
 export enum SpecialRule {
@@ -15,26 +15,11 @@ export interface KnownGroup {
   readonly folder: string;
 }
 
-export interface KnownInvoice {
-  readonly amount: number;
-  readonly currency: string | undefined;
-  readonly date: string;
-  readonly party: string;
-}
-
-export interface KnownDeclaration {
-  readonly amount: number;
-  readonly ledger: Section;
-  readonly period: string;
-}
-
 export interface KnownArchive {
-  readonly declarations: readonly KnownDeclaration[];
   readonly groups: ReadonlyMap<string, KnownGroup>;
   readonly hashes: ReadonlyMap<string, string>;
-  readonly invoices: readonly KnownInvoice[];
-  readonly paid: ReadonlySet<string>;
   readonly paths: ReadonlySet<string>;
+  readonly rows: readonly IndexRow[];
 }
 
 export interface Rename {

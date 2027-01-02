@@ -1,7 +1,7 @@
 import { Status } from '../archive/status.ts';
 import type { Adjustment } from '../settings/parse-adjustments.ts';
 import { valueFor } from '../settings/read-cells.ts';
-import { isSameMoney, roundToCents, sumOf } from '../text/parse-money.ts';
+import { isSameMoney, roundToCents, showMoney, sumOf } from '../text/parse-money.ts';
 import type { Debt } from './debt.ts';
 import { checkIsForeign, isPublic, payableOf, toleranceOf } from './debt.ts';
 import type { Settlement } from './settle.ts';
@@ -21,15 +21,13 @@ export interface JudgedDebt extends Verdict {
   readonly settlement: Settlement;
 }
 
-const money = (amount: number): string => amount.toFixed(2);
-
 const describe = ({ amount, date, ledger, party, period }: Debt): string =>
   [
     party,
     ...(amount === undefined
       ? []
       : [
-          money(amount),
+          showMoney(amount),
         ]),
     isPublic(ledger) ? `for ${period}` : `(${date})`,
   ].join(' ');
@@ -74,8 +72,8 @@ const ADVICE = 'if it has a reason, write it in Adjustments';
 function describeShort({ debt, shares }: Settlement, missing: number): string {
   const returned = sumOf(shares.map(({ amount }) => Math.min(amount, 0)));
   return returned < 0
-    ? `${describe(debt)}: ${money(-returned)} came back, but its correction is not filed`
-    : `${describe(debt)}: ${money(missing)} is missing, ${ADVICE}`;
+    ? `${describe(debt)}: ${showMoney(-returned)} came back, but its correction is not filed`
+    : `${describe(debt)}: ${showMoney(missing)} is missing, ${ADVICE}`;
 }
 
 // Why: these are all the states a debt may be in, the same for a client, a shop, ZUS and the tax
@@ -92,7 +90,7 @@ function judge(settlement: Settlement, left: number | undefined, today: string):
   }
   if (left !== undefined && left < 0) {
     return {
-      issue: `${describe(debt)}: paid ${money(-left)} too much, ${ADVICE}`,
+      issue: `${describe(debt)}: paid ${showMoney(-left)} too much, ${ADVICE}`,
       status: Status.Bad,
     };
   }

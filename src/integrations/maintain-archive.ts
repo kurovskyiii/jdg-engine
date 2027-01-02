@@ -3,13 +3,16 @@ import type { Figures } from '../archive/figures.ts';
 import { writeFigures } from '../archive/figures-json.ts';
 import type { IndexRow } from '../archive/index-row.ts';
 import { checkIsCorrection } from '../archive/variant.ts';
+import { buildCatalog } from '../catalog/build-catalog.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import type { DocumentKind } from '../documents/document-kind.ts';
 import type { Realignment } from '../planning/align-names.ts';
 import { alignNames } from '../planning/align-names.ts';
+import { alignParties } from '../planning/align-parties.ts';
 import { checkIsSameGroupName } from '../planning/check-is-same-group-name.ts';
 import type { Rename } from '../planning/plan-entry.ts';
 import { planTypeMoves } from '../planning/type-folders.ts';
+import type { Profile } from '../settings/rules.ts';
 import type { Settings } from '../settings/settings.ts';
 import { normalizeText } from '../text/normalize-text.ts';
 import { listFiles, openFolder } from './drive-archive.ts';
@@ -23,6 +26,7 @@ import {
   textOf,
   writeColumn,
 } from './index-sheet.ts';
+import { profileOf, readOwnerBook } from './owner-book.ts';
 import { readDocumentText } from './read-document-text.ts';
 import { readFileStates } from './read-file-states.ts';
 
@@ -135,10 +139,25 @@ function renameAligned(book: Book, settings: Settings): void {
   }
 }
 
+function writeParties(book: Book, profile: Profile): void {
+  const parties = alignParties(readIndexRows(book, profile), {
+    catalog: buildCatalog(profile),
+    parties: profile.parties,
+  });
+  if (parties.size > 0) {
+    writeColumn(
+      book,
+      'party',
+      (row) => parties.get(textOf(cellOf(row, 'fileId'))) ?? cellOf(row, 'party'),
+    );
+  }
+}
+
 // Why: the archive is put in order whenever something changed in it, so neither waits for the next
 // document to come.
 export function tidyArchive(book: Book, settings: Settings): void {
   gatherCrowdedTypes(book, settings);
+  writeParties(book, profileOf(readOwnerBook(book, settings), settings));
   renameAligned(book, settings);
   formatIndex(book);
 }

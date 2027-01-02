@@ -1,6 +1,4 @@
 import { Section } from '../../archive/section.ts';
-import { Variant } from '../../archive/variant.ts';
-import { DatePattern, findDate } from '../../calendar/iso-date.ts';
 import { yearMonth } from '../../calendar/month-names.ts';
 import { DocType } from '../../documents/doc-type.ts';
 import type { DocumentKind, FormInput } from '../../documents/document-kind.ts';
@@ -8,6 +6,7 @@ import { Need } from '../../documents/document-kind.ts';
 import { dateGroup } from '../../documents/group-key.ts';
 import { placeInPeriod } from '../../documents/placement.ts';
 import { findLetterDate } from '../../reading/letter-date.ts';
+import { confirmationForm } from './confirmation-form.ts';
 
 function holidayMonth(text: string): string | undefined {
   const groups = /sk[lł]adek za (?<mn>[a-ząćęłńóśźż]+) (?<y>20\d\d)/i.exec(text)?.groups;
@@ -32,28 +31,11 @@ export const zusHolidayKinds: readonly DocumentKind[] = [
   {
     ...OF_ZUS_MONTH,
     forms: [
-      {
-        extensions: [
-          'pdf',
-          'xml',
-        ],
-        extract: ({ text }) => ({
-          date: findDate(text, [
-            DatePattern.delivered,
-            DatePattern.yearMonthDay,
-          ]),
-          variant: Variant.Upp,
-        }),
-        group: dateGroup('RWS'),
+      confirmationForm({
+        group: 'RWS',
         id: 'ZUS_RWS_UPP',
-        isSecondary: true,
-        when: {
-          all: [
-            /Po[sś]wiadczenie/i,
-            /Wniosek RWS/i,
-          ],
-        },
-      },
+        of: /Wniosek RWS/i,
+      }),
       {
         extensions: [
           'pdf',

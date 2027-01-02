@@ -448,3 +448,47 @@ describe('a book made by an older version', () => {
     expect(JSON.stringify(fake.sheet('Checklist'))).toContain('Shop: Discount 12.50 (Adjustments)');
   });
 });
+
+describe('a card payment that comes before its invoice', () => {
+  const fake = new AppsScriptFake({
+    now: '2026-02-01T09:00:00+01:00',
+  });
+  const drop = (id: string, text: string): void => {
+    dropIntoInbox(fake, [
+      {
+        ext: 'pdf',
+        fallbackDate: '2026-01-12',
+        id,
+        name: `${id}.pdf`,
+        text,
+      },
+    ]);
+    fake.run('processInbox');
+  };
+  const names = (): string[] => {
+    const [header = [], ...rows] = fake.sheet('Index') ?? [];
+    return rows.map((row) => String(row[header.indexOf('fileName')])).sort();
+  };
+
+  it('is named after the shop as soon as the invoice says who it is', async () => {
+    fake.load(await bundle(SAMPLE_ENVIRONMENT));
+    fake.run('setup');
+
+    drop(
+      'card',
+      'Potwierdzenie przelewu Nadawca: Jan Kowalski Odbiorca: Tytuł: karta Kwota: -50,00 PLN Data operacji: 2026-01-11',
+    );
+    expect(names()).toEqual([
+      '2026-01-11_Unknown_Payment.pdf',
+    ]);
+
+    drop(
+      'bill',
+      'Faktura Data wystawienia: 2026-01-10 Sprzedawca: Shop S.A. Nabywca: Jan KOWALSKI Razem do zapłaty: 50,00 PLN',
+    );
+    expect(names()).toEqual([
+      '2026-01-10_Shop_Invoice.pdf',
+      '2026-01-11_Shop_Payment.pdf',
+    ]);
+  });
+});

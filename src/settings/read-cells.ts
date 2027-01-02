@@ -1,3 +1,4 @@
+import { checkIsMonth } from '../calendar/month.ts';
 import { monthNumber } from '../calendar/month-names.ts';
 import { padTwo } from '../calendar/pad-two.ts';
 import { fileNamePart } from '../text/file-name-part.ts';
@@ -11,7 +12,6 @@ const LONGEST_MONTH = 31;
 const SHORTEST_MONTH = 28;
 const PERCENT = 100;
 const EXPECTED = /^every (?:(month)(?: by (\d{1,2}))?|year by (\d{1,2}) (\p{L}+))(, ?optional)?$/iu;
-const MONTH = /^20\d\d-(?:0[1-9]|1[0-2])$/;
 const AMOUNT = /^-?[\d ,.]*\d ?%?$/;
 
 export const MONTHLY_CHOICES: readonly string[] = [
@@ -106,7 +106,7 @@ export function readDifference(column: string, cell: string, report: Report): Di
 }
 
 export function readMonth(column: string, cell: string, report: Report): string {
-  if (!MONTH.test(cell)) {
+  if (!checkIsMonth(cell)) {
     report(`${column} is a month such as 2026-08`);
   }
   return cell;

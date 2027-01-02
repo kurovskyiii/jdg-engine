@@ -5,6 +5,13 @@ const YEAR_LENGTH = 4;
 const MONTH_LENGTH = 7;
 const MONTH_START = 5;
 
+const MONTH = /^20\d\d-(?:0[1-9]|1[0-2])$/;
+const YEAR = /^20\d\d$/;
+
+export const checkIsMonth = (period: string): boolean => MONTH.test(period);
+
+export const checkIsYear = (period: string): boolean => YEAR.test(period);
+
 export const monthOf = (date: string): string => date.slice(0, MONTH_LENGTH);
 
 export const yearOf = (dateOrMonth: string): string => dateOrMonth.slice(0, YEAR_LENGTH);

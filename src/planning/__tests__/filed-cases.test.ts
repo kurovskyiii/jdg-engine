@@ -25,13 +25,12 @@ describe('a document that arrives in another form', () => {
         },
       ],
       known: {
-        declarations: [],
         groups: new Map(),
         hashes: new Map(),
-        invoices: [],
-        paid: new Set(),
         paths: new Set(),
+        rows: [],
       },
+      parties: [],
     });
     const doubts = (file?.notes ?? [])
       .filter((note) => note.startsWith(CHECK))

@@ -1,6 +1,6 @@
+import { daysBetween } from '../calendar/deadline.ts';
 import type { FoundEntry } from './plan-entry.ts';
 
-const DAY_MS = 86_400_000;
 const CONFIRMATION_DAYS = 3;
 
 type Search = (main: FoundEntry) => boolean;
@@ -11,7 +11,7 @@ function checkConfirmsWithinDays(entry: FoundEntry, main: FoundEntry): boolean {
   if (!entry.found.date || !main.found.date) {
     return false;
   }
-  const days = (Date.parse(entry.found.date) - Date.parse(main.found.date)) / DAY_MS;
+  const days = daysBetween(main.found.date, entry.found.date);
   return days >= 0 && days <= CONFIRMATION_DAYS;
 }
 

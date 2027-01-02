@@ -17,7 +17,8 @@ Keeps the primary documents of one Polish sole proprietorship (JDG) in order on 
   it keeps back.
 - **Debt**: a sum one side owes the other by a day. An invoice, a DRA or a PIT-5 makes it, and a correction changes it.
 - **Payment**: money that moved, with its confirmation.
-- **Settlement**: a debt with the payments that settled it; the same rules serve every party.
+- **Settlement**: a debt with the payments that settled it; the same rules serve every party. It is the only place that
+  says whose a payment is and for which month, so the name of a file and the Checklist never disagree.
 - **Expectation**: a document a month or a year has to have, with one deadline, asked for by the law or by the owner.
 - **Form**: one shape a kind arrives in, such as an XML, a printout or the confirmation of a bank.
 - **Group**: a declaration with its confirmations and copies, filed under one base name.

@@ -23,11 +23,12 @@ interface DriveText {
 describe('a text as Drive reads it', () => {
   const settings = parseSettings(readEnv('jdg.env'));
   const book = readJsonFixture<Readonly<Record<'Documents' | 'Parties', string[][]>>>('book.json');
+  const { parties } = parseParties(book.Parties);
   const catalog = buildCatalog({
     ...settings,
     awaited: [],
     documents: parseDocuments(book.Documents, typesWithMoney(settings)).documents,
-    parties: parseParties(book.Parties).parties,
+    parties,
   });
 
   const texts = readJsonFixture<DriveText[]>('drive.json');
@@ -44,13 +45,12 @@ describe('a text as Drive reads it', () => {
       text,
     })),
     known: {
-      declarations: [],
       groups: new Map(),
       hashes: new Map(),
-      invoices: [],
-      paid: new Set(),
       paths: new Set(),
+      rows: [],
     },
+    parties,
   });
 
   it.each(texts)('$name', ({ expected, name }) => {

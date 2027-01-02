@@ -1,7 +1,6 @@
 import type { IndexRow } from '../archive/index-row.ts';
 import { Status, worstStatus } from '../archive/status.ts';
-import type { Deadline } from '../calendar/deadline.ts';
-import { deadlineOf } from '../calendar/deadline.ts';
+import { deadlineOf, MONTH_CLOSES } from '../calendar/deadline.ts';
 import { monthRange, yearOf } from '../calendar/month.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import type { Wait } from '../settings/rules.ts';
@@ -12,9 +11,6 @@ import type { MonthRecord } from './month-record.ts';
 // Why: art. 86 Ordynacja podatkowa keeps the books until the end of the fifth year after the year
 // whose tax they settle, so a year is kept to 31.12 of year + 6 with the PIT-36 filed in year + 1.
 const KEPT_YEARS = 6;
-const MONTHS_CLOSE: Deadline = {
-  monthDay: '01-20',
-};
 
 export interface YearDocument {
   readonly label: string;
@@ -60,12 +56,13 @@ function judgeMonths(
     (month) => monthRecords.find((record) => record.month === month)?.statuses.status,
   );
   const okCount = statuses.filter((status) => status === Status.Ok).length;
+  const isOpen = today <= deadlineOf(`${year}-12`, MONTH_CLOSES);
   const counted = `${okCount}/${months.length}`;
-  if (today <= deadlineOf(year, MONTHS_CLOSE) || okCount === months.length) {
+  if (isOpen || okCount === months.length) {
     return {
       counted,
       issue: undefined,
-      status: today <= deadlineOf(year, MONTHS_CLOSE) ? Status.Pending : Status.Ok,
+      status: isOpen ? Status.Pending : Status.Ok,
     };
   }
   return {

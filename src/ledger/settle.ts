@@ -1,7 +1,7 @@
 import { Section } from '../archive/section.ts';
 import { checkHasVariant, Variant } from '../archive/variant.ts';
 import { daysBetween } from '../calendar/deadline.ts';
-import { UNKNOWN_PARTY } from '../documents/document-kind.ts';
+import { nextMonth, previousMonth } from '../calendar/month.ts';
 import { isSameMoney, roundToCents, sumOf } from '../text/parse-money.ts';
 import type { Debt, Payment } from './debt.ts';
 import { currencyOf, isPublic, payableOf, toleranceOf } from './debt.ts';
@@ -48,15 +48,21 @@ function usualLag(ledger: Section, lags: readonly number[]): number | undefined 
   return ledger === Section.Expenses ? 0 : undefined;
 }
 
-// Why: without a habit money settles the oldest debt, as an accountant books it.
+const checkIsOfItsMonth =
+  ({ document }: Payment) =>
+  ({ debt }: Settlement): boolean =>
+    debt.period === document.period;
+
+// Why: a payment whose month is a guess settles the month it was guessed for first, and without a
+// habit money settles the oldest debt, as an accountant, ZUS and the tax office book it.
 function pick(
   candidates: readonly Settlement[],
   payment: Payment,
   lags: readonly number[],
 ): Settlement | undefined {
-  const usual = usualLag(payment.ledger, lags);
+  const usual = isPublic(payment.ledger) ? undefined : usualLag(payment.ledger, lags);
   if (usual === undefined) {
-    return candidates[0];
+    return candidates.find(checkIsOfItsMonth(payment)) ?? candidates[0];
   }
   const distance = (settlement: Settlement): number => Math.abs(lagOf(settlement, payment) - usual);
   return [
@@ -68,18 +74,20 @@ const checkIsUnpaid = ({ shares }: Settlement): boolean => shares.length === 0;
 
 // Why: a party that keeps a part back as agreed may still pay in full, and both settle the debt.
 const checkSettles =
-  ({ amount, document }: Payment) =>
+  ({ amount, document, original }: Payment) =>
   (settlement: Settlement): boolean => {
     const { debt } = settlement;
-    return (
-      currencyOf(debt) === currencyOf(document) &&
-      [
-        payableOf(debt),
-        debt.amount,
-      ].some(
-        (asked) =>
-          asked !== undefined && isSameMoney(asked - paidOf(settlement), amount, toleranceOf(debt)),
-      )
+    const currency = currencyOf(debt);
+    const paid = currency === currencyOf(document) ? amount : undefined;
+    const given = original?.currency === currency ? original.amount : paid;
+    return [
+      payableOf(debt),
+      debt.amount,
+    ].some(
+      (asked) =>
+        asked !== undefined &&
+        given !== undefined &&
+        isSameMoney(asked - paidOf(settlement), given, toleranceOf(debt)),
     );
   };
 
@@ -100,23 +108,34 @@ function findPaidTogether(
   return undefined;
 }
 
-// Why: a payment to ZUS or to the tax office names its month, and any other one is looked for among
+// Why: a payment usually settles the month before its own; one made late or ahead of time has the sum
+// of another month near it that is still unpaid.
+const periodsAround = (usual: string): string[] => {
+  const before = previousMonth(usual);
+  return [
+    previousMonth(before),
+    before,
+    usual,
+    nextMonth(usual),
+  ];
+};
+
+// Why: a payment to ZUS or to the tax office is for a month, and any other one is looked for among
 // the debts of its party around its day.
 const checkIsCandidate =
-  ({ document, ledger }: Payment) =>
+  ({ document, isPartyHidden, isPeriodAssumed, ledger, party }: Payment) =>
   ({ debt }: Settlement): boolean => {
     if (debt.ledger !== ledger) {
       return false;
+    }
+    if (isPeriodAssumed) {
+      return periodsAround(document.period).includes(debt.period);
     }
     if (document.period !== '') {
       return debt.period === document.period;
     }
     const days = daysBetween(debt.date, document.date);
-    return (
-      days >= -DAYS_BEFORE &&
-      days <= DAYS_AFTER &&
-      (debt.party === document.party || document.party === UNKNOWN_PARTY)
-    );
+    return days >= -DAYS_BEFORE && days <= DAYS_AFTER && (isPartyHidden || debt.party === party);
   };
 
 type Finder = (
@@ -137,7 +156,8 @@ const findExact: Finder = (candidates, payment, lags) =>
 
 // Why: then come several debts paid at once, a payment short of a fee, and a part of a debt; one
 // more payment for a month goes to that month, however much was paid for it already.
-const findInexact: Finder = (candidates, payment, lags) => {
+const findInexact: Finder = (near, payment, lags) => {
+  const candidates = payment.isPeriodAssumed ? near.filter(checkIsOfItsMonth(payment)) : near;
   const unpaid = candidates.filter(checkIsUnpaid);
   const isPart = (settlement: Settlement): boolean =>
     paidOf(settlement) + payment.amount <= (settlement.debt.amount ?? 0);
@@ -164,7 +184,9 @@ const findGivenBack: Finder = (candidates, { ledger }) =>
         : candidates.findLast((settlement) => !checkIsUnpaid(settlement))),
   );
 
-const checkIsUnknown = ({ document }: Payment): boolean => document.party === UNKNOWN_PARTY;
+// Why: what names its party and its month comes before what has to guess one of them.
+const checkIsGuess = ({ isPartyHidden, isPeriodAssumed }: Payment): boolean =>
+  isPartyHidden || isPeriodAssumed;
 
 const checkIsGivenBack = ({ amount }: Payment): boolean => amount < 0;
 
@@ -178,12 +200,11 @@ const PASSES: readonly {
 }[] = [
   {
     find: findExact,
-    takes: (payment) => !checkIsGivenBack(payment) && !checkIsUnknown(payment),
+    takes: (payment) => !checkIsGivenBack(payment) && !checkIsGuess(payment),
   },
-  // Why: a card or a payment service hides who was paid, and only the exact sum still tells.
   {
     find: findExact,
-    takes: (payment) => !checkIsGivenBack(payment) && checkIsUnknown(payment),
+    takes: (payment) => !checkIsGivenBack(payment) && checkIsGuess(payment),
   },
   // Why: the rest of a debt paid in parts is exact once the first part is known.
   {
@@ -191,7 +212,7 @@ const PASSES: readonly {
       const exact = findExact(candidates, payment, lags);
       return exact.length > 0 ? exact : findInexact(candidates, payment, lags);
     },
-    takes: (payment) => !checkIsGivenBack(payment) && !checkIsUnknown(payment),
+    takes: (payment) => !checkIsGivenBack(payment) && !payment.isPartyHidden,
   },
   {
     find: findGivenBack,
@@ -224,7 +245,7 @@ export function settle(debts: readonly Debt[], payments: readonly Payment[]): Se
       if (!takes(payment)) {
         return true;
       }
-      const key = `${payment.ledger}|${payment.document.party}`;
+      const key = `${payment.ledger}|${payment.party}`;
       const lags = lagsOf.get(key) ?? [];
       const found = find(settlements.filter(checkIsCandidate(payment)), payment, lags);
       const amounts = share(payment, found);

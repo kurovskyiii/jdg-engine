@@ -1,10 +1,10 @@
 import type { Catalog } from '../documents/catalog.ts';
 import type { SourceDocument } from '../documents/source-document.ts';
+import type { Party } from '../settings/rules.ts';
 import { alignGroupDates } from './align-group-dates.ts';
 import { attachSecondaries } from './attach-secondaries.ts';
+import { attributeEntries } from './attribute-entries.ts';
 import { classifyEntries } from './classify-entries.ts';
-import { matchDeclarations } from './match-declarations.ts';
-import { matchPayees } from './match-payees.ts';
 import { nameMainDocuments, nameSecondaries } from './name-entries.ts';
 import { createNameRegistry } from './name-registry.ts';
 import { placeSidecar } from './place-sidecar.ts';
@@ -56,11 +56,12 @@ export interface Plan {
   readonly catalog: Catalog;
   readonly documents: readonly SourceDocument[];
   readonly known: KnownArchive;
+  readonly parties: readonly Party[];
 }
 
 // Why: a batch is planned whole, so confirmations find their declarations, duplicates their
 // originals and names their numbers among the documents of the same batch.
-export function planBatch({ catalog, documents, known }: Plan): PlannedFile[] {
+export function planBatch({ catalog, documents, known, parties }: Plan): PlannedFile[] {
   const { entries, sidecars } = classifyEntries({
     catalog,
     documents,
@@ -75,8 +76,14 @@ export function planBatch({ catalog, documents, known }: Plan): PlannedFile[] {
     groups,
     knownGroups: known.groups,
   });
-  matchPayees(found, known.invoices);
-  matchDeclarations(found, known);
+  attributeEntries(
+    found.filter(({ main, mainKnown }) => !main && !mainKnown),
+    {
+      catalog,
+      parties,
+      rows: known.rows,
+    },
+  );
   const names = createNameRegistry(known.paths);
   nameMainDocuments(found, {
     folders: foldersOf(known.paths),

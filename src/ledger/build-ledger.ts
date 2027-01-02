@@ -3,11 +3,11 @@ import { Section } from '../archive/section.ts';
 import { Status, worstStatus } from '../archive/status.ts';
 import { checkHasVariant, Variant } from '../archive/variant.ts';
 import { deadlineOf, MONTH_CLOSES } from '../calendar/deadline.ts';
-import { monthOf, nextMonth } from '../calendar/month.ts';
+import { checkIsMonth, monthOf, nextMonth } from '../calendar/month.ts';
 import type { Catalog } from '../documents/catalog.ts';
 import type { Adjustment } from '../settings/parse-adjustments.ts';
 import type { Party } from '../settings/rules.ts';
-import { sumOf } from '../text/parse-money.ts';
+import { showMoney, sumOf } from '../text/parse-money.ts';
 import { collectDebts } from './collect-debts.ts';
 import { collectPayments } from './collect-payments.ts';
 import type { Payment } from './debt.ts';
@@ -16,7 +16,6 @@ import type { JudgedDebt, Verdict } from './judge-settlement.ts';
 import { judgeSettlement, shareAdjustments } from './judge-settlement.ts';
 import { settle } from './settle.ts';
 
-const MONTH = /^20\d\d-\d\d$/;
 const PERCENT = 100;
 
 export interface LedgerMonth {
@@ -47,7 +46,7 @@ export interface LedgerInput {
 }
 
 const monthOfStray = ({ document, ledger }: Payment): string =>
-  isPublic(ledger) && MONTH.test(document.period)
+  isPublic(ledger) && checkIsMonth(document.period)
     ? nextMonth(document.period)
     : monthOf(document.date);
 
@@ -59,7 +58,7 @@ function judgeStray({ amount, document, ledger }: Payment, today: string): Verdi
     amount < 0 ||
     ledger === Section.Zus ||
     checkHasVariant(document, Variant.Verification) ||
-    (ledger === Section.Pit && !MONTH.test(document.period));
+    (ledger === Section.Pit && !checkIsMonth(document.period));
   if (isFine) {
     return {
       issue: undefined,
@@ -74,7 +73,7 @@ function judgeStray({ amount, document, ledger }: Payment, today: string): Verdi
   }
   const asked = ledger === Section.Pit ? 'PIT-5' : 'invoice';
   return {
-    issue: `no ${asked} for the payment ${document.party} ${amount.toFixed(2)} (${document.date})`,
+    issue: `no ${asked} for the payment ${document.party} ${showMoney(amount)} (${document.date})`,
     status: ledger === Section.Expenses ? Status.Bad : Status.Warn,
   };
 }
@@ -96,7 +95,10 @@ function differenceOf(debts: readonly JudgedDebt[]): number | undefined {
 export function buildLedger(input: LedgerInput): Ledger {
   const { adjustments, catalog, parties, rows, today } = input;
   const debts = collectDebts(rows, catalog, parties);
-  const payments = collectPayments(rows, catalog, debts);
+  const payments = collectPayments(rows, {
+    catalog,
+    debts,
+  });
   const { settlements, strays } = settle(debts, payments);
   const shared = shareAdjustments(adjustments, settlements);
   const judged = settlements.map((settlement) =>

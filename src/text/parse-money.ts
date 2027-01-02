@@ -22,3 +22,5 @@ export const isSameMoney = (one: number, other: number, tolerance = CENT): boole
 
 export const sumOf = (amounts: readonly number[]): number =>
   roundToCents(amounts.reduce((sum, amount) => sum + amount, 0));
+
+export const showMoney = (amount: number): string => amount.toFixed(2);

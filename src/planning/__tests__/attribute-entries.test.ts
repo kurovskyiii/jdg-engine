@@ -49,7 +49,8 @@ const periodsOf = (
       sha256: String(index),
       text: text(amount, date),
     })),
-    known: knowArchive(rows, catalog),
+    known: knowArchive(rows),
+    parties: [],
   }).map(({ period }) => period);
 
 describe('the period a payment settles', () => {
@@ -164,6 +165,12 @@ describe('the period a payment settles', () => {
           ],
         ],
         [
+          rowOf({
+            docType: 'DRA',
+            fileName: 'dra.pdf',
+            party: 'ZUS',
+            period: '2026-12',
+          }),
           rowOf({
             data: {
               health: 675,

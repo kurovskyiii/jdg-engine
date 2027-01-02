@@ -8,34 +8,18 @@ import { placeInFolder, placeInYear } from '../../documents/placement.ts';
 import { findLetterDate } from '../../reading/letter-date.ts';
 import type { Owner } from '../../settings/settings.ts';
 import { parseMoney } from '../../text/parse-money.ts';
+import { confirmationForm } from './confirmation-form.ts';
 
 const COMPANY_ZUS = `${ArchiveRoot.Company}/ZUS`;
 
 const officialPapers: readonly DocumentKind[] = [
   {
     forms: [
-      {
-        extensions: [
-          'pdf',
-          'xml',
-        ],
-        extract: ({ text }) => ({
-          date: findDate(text, [
-            DatePattern.delivered,
-            DatePattern.yearMonthDay,
-          ]),
-          variant: Variant.Upp,
-        }),
-        group: dateGroup('ZUSOUT'),
+      confirmationForm({
+        group: 'ZUSOUT',
         id: 'ZUS_LETTER_OUT_UPP',
-        isSecondary: true,
-        when: {
-          all: [
-            /Po[sś]wiadczenie/i,
-            /Pismo og[oó]lne POG/i,
-          ],
-        },
-      },
+        of: /Pismo og[oó]lne POG/i,
+      }),
     ],
     party: 'ZUS',
     place: placeInFolder(COMPANY_ZUS),

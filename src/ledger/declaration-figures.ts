@@ -3,13 +3,12 @@ import { checkIsDraFigures } from '../archive/figures.ts';
 import type { IndexRow } from '../archive/index-row.ts';
 import { checkIsConfirmationOrCopy, checkIsCorrection } from '../archive/variant.ts';
 import { DocType } from '../documents/doc-type.ts';
+import { checkIsXml } from '../text/extension-of.ts';
 
 export interface DeclarationFigures {
   readonly dra: ReadonlyMap<string, DraFigures>;
   readonly pit5: ReadonlyMap<string, Pit5Figures>;
 }
-
-const XML = /\.xml$/i;
 
 // Why: the last PIT-5 of a period counts, even one whose figures could not be read.
 function setOrDelete<TValue>(
@@ -29,9 +28,8 @@ export function readDeclarationFigures(rows: readonly IndexRow[]): DeclarationFi
   const dra = new Map<string, DraFigures>();
   const pit5 = new Map<string, Pit5Figures>();
   for (const row of rows) {
-    const { data, docType, fileName, period } = row;
-    const isXml = XML.test(fileName);
-    const isMain = isXml && !checkIsConfirmationOrCopy(row);
+    const { data, docType, period } = row;
+    const isMain = checkIsXml(row) && !checkIsConfirmationOrCopy(row);
     if (
       docType === DocType.Dra &&
       !checkIsCorrection(row) &&
